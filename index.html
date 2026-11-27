@@ -69,6 +69,14 @@
   .sum .v { text-align: right; font-weight: 700; }
   [hidden] { display: none !important; }
   .pill { display: inline-block; font-size: .72rem; padding: 1px 8px; border-radius: 999px; background: #2b4166; margin-left: 6px; vertical-align: middle; }
+  .st { display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:8px; vertical-align:-1px; }
+  .s-exp { background:#ff2d2d; } .s-1m { background:#ff9999; } .s-3m { background:#ffa500; } .s-ok { background:var(--ok); }
+  .due { padding:10px 0; border-bottom:1px solid var(--line); cursor:pointer; }
+  .due:last-child { border-bottom:0; }
+  .due .h { display:flex; justify-content:space-between; gap:8px; font-weight:700; }
+  .due .d { font-size:.8rem; color:var(--muted); margin-top:2px; }
+  .due .ed { margin-top:8px; }
+  .sugg { font-size:.82rem; color:var(--warn); margin-top:4px; }
   .hint { font-size: .78rem; color: var(--warn); }
 </style>
 </head>
@@ -79,6 +87,7 @@
 
   <!-- LOG -->
   <section id="v-log">
+    <div class="card" id="alert" hidden style="border-color:var(--warn)"></div>
     <div class="card">
       <div class="row" style="justify-content:space-between"><h2 id="f-title" style="margin:0">New flight</h2><button type="button" class="ghost small" id="f-copy">Copy last flight</button></div>
       <div class="grid" style="margin-top:10px">
@@ -183,17 +192,22 @@
     <div class="card">
       <h2>Recency (last 90 days)</h2>
       <div id="c-rec"></div>
-      <div class="note" style="margin-top:6px">3 take-offs and landings in the last 90 days to carry passengers; 3 at night (or an FSTD session where allowed) for night passengers. Your operator's rules may differ.</div>
+      <div class="note" style="margin-top:6px">Landings in the last 90 days per type (3 needed to carry passengers). The 90 DAY expiry items below follow your Excel sheet: 90 days after the last flight or sim on the type.</div>
     </div>
     <div class="card">
-      <h2>Due dates</h2>
-      <div id="c-due"></div>
-      <div class="grid" style="margin-top:10px">
-        <label>Item<input id="c-item" list="dl-dues" placeholder="e.g. AW189 OPC"></label>
-        <label>Expires<input id="c-exp" type="date"></label>
-      </div>
-      <div class="row" style="margin-top:8px"><button type="button" id="c-add">Add / update</button></div>
-      <datalist id="dl-dues"><option>Medical Class 1</option><option>Licence (ATPL/CPL)</option><option>AW189 type rating</option><option>AW189 OPC</option><option>AW189 LPC</option><option>AW139 OPC</option><option>Instrument rating</option><option>Line check</option><option>CRM</option><option>HUET</option><option>Dangerous goods</option><option>Passport</option></datalist>
+      <h2>Expiry dates</h2>
+      <div class="note">Red: expired · light red: within 1 month · orange: within 3 months · green: more than 3 months. Tap an item to record a renewal.</div>
+      <div id="c-due" style="margin-top:6px"></div>
+      <details style="margin-top:12px"><summary>Add an item</summary>
+        <div class="grid" style="margin-top:10px">
+          <label class="full">Item<input id="c-item" placeholder="e.g. AW189 OPC" autocapitalize="characters"></label>
+          <label>Expires<input id="c-exp" type="date"></label>
+          <label>Valid for<select id="c-val"><option value="">—</option><option value="d90">90 days</option><option value="m3">3 months</option><option value="m6">6 months</option><option value="m12">1 year</option><option value="m24">2 years</option><option value="m36">3 years</option><option value="m60">5 years</option><option value="m120">10 years</option></select></label>
+          <label class="full" style="flex-direction:row;align-items:center;gap:8px;color:var(--fg)"><input id="c-eom" type="checkbox" style="width:22px;min-height:22px"> Runs to the end of the month</label>
+          <label class="full" style="flex-direction:row;align-items:center;gap:8px;color:var(--fg)"><input id="c-win" type="checkbox" style="width:22px;min-height:22px"> Renewed in the last 3 months keeps the old expiry date (OPC/LPC/line check)</label>
+        </div>
+        <div class="row" style="margin-top:8px"><button type="button" id="c-add">Add / update</button></div>
+      </details>
     </div>
   </section>
 
@@ -488,14 +502,78 @@ function renderCur() {
   }).join('') || '<div class="note">No flights logged yet.</div>';
   renderDue();
 }
+const addMonths = (iso, m, eom) => { const d = new Date(iso + 'T00:00:00Z'); const y = d.getUTCFullYear(), mo = d.getUTCMonth() + m, day = d.getUTCDate();
+  if (eom) return new Date(Date.UTC(y, mo + 1, 0)).toISOString().slice(0, 10);
+  const last = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, mo, Math.min(day, last))).toISOString().slice(0, 10); };
+const addDays = (iso, n) => new Date(new Date(iso + 'T00:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10);
+// new expiry after a renewal on `done`
+function renewed(it, done) {
+  if (it.days) return addDays(done, it.days);
+  if (!it.months) return null;
+  const inWindow = it.window && it.exp && done <= it.exp && done >= addMonths(it.exp, -3, false);
+  return inWindow ? addMonths(it.exp, it.months, it.eom) : addMonths(done, it.months, it.eom);
+}
+const valText = (it) => it.days ? `${it.days} days` : it.months ? (it.months % 12 ? `${it.months} months` : `${it.months / 12} year${it.months > 12 ? 's' : ''}`) + (it.eom ? ', to end of month' : '') + (it.window ? ', 3-month renewal window' : '') : '';
+const status = (left) => left < 0 ? ['s-exp', 'Expired'] : left <= 30 ? ['s-1m', left + ' days'] : left <= 90 ? ['s-3m', left + ' days'] : ['s-ok', left + ' days'];
+// latest logbook entry that renews an item (by keyword in details and type)
+function fromLog(it) {
+  if (!it.kw) return null;
+  const re = new RegExp(it.kw, 'i');
+  const f = FL.filter((x) => re.test(x.details || '') && (!it.types || String(x.type).toUpperCase().startsWith(it.types))).pop();
+  if (!f) return null;
+  const nx = renewed(it, f.date);
+  return nx && (!it.exp || nx > it.exp) ? { date: f.date, exp: nx, what: `${f.type} ${f.details}` } : null;
+}
+// 90-day items worked out from the logbook: most recent flight or simulator session on the type + 90 days
+function ninety() {
+  return [...new Set(FL.slice(-400).map((f) => f.type))].filter((t) => engineOf(t) === 'M' || engineOf(t) === 'S').map((t) => {
+    const fam = t.split(' ')[0];
+    const last = FL.filter((f) => String(f.type).split(' ')[0] === fam).map((f) => f.date).sort().pop();
+    return { item: `${t} 90 DAY`, exp: addDays(last, 90), auto: true, note: `90 days after the last ${fam} flight or sim (${last})` };
+  });
+}
+let OPEN = null;
+function dueList() { return [...DUE.map((d) => ({ ...d })), ...ninety()].sort((a, b) => (a.exp || '9') < (b.exp || '9') ? -1 : 1); }
 function renderDue() {
   const today = new Date().toISOString().slice(0, 10);
-  const list = DUE.slice().sort((a, b) => a.exp < b.exp ? -1 : 1);
-  $('c-due').innerHTML = list.map((d, i) => { const left = daysBetween(today, d.exp); const cls = left < 0 ? 'bad' : left <= 30 ? 'warn' : 'ok';
-    return `<div class="cur"><div><b>${esc(d.item)}</b></div><div class="s ${cls}">${left < 0 ? 'Expired' : left + ' days'}</div><div class="d">Expires ${esc(d.exp)} · <a href="#" data-del="${esc(d.item)}" style="color:var(--muted)">remove</a></div></div>`; }).join('') || '<div class="note">Add your medical, licence, OPC/LPC and other expiry dates below.</div>';
-  $('c-due').querySelectorAll('[data-del]').forEach((a) => a.onclick = (e) => { e.preventDefault(); DUE = DUE.filter((x) => x.item !== a.dataset.del); save(K.due, DUE); renderDue(); headline(); });
+  $('c-due').innerHTML = dueList().map((it) => {
+    if (!it.exp) return `<div class="due" data-i="${esc(it.item)}"><div class="h"><span><span class="st" style="background:var(--line)"></span>${esc(it.item)}</span><span class="note">no date</span></div></div>`;
+    const left = daysBetween(today, it.exp), [cls, txt] = status(left), sg = it.auto ? null : fromLog(it);
+    return `<div class="due" data-i="${esc(it.item)}"${it.auto ? ' data-auto="1"' : ''}><div class="h"><span><span class="st ${cls}"></span>${esc(it.item)}</span><span>${txt}</span></div>
+      <div class="d">Expires ${esc(it.exp)}${left < 0 ? ` (${-left} days ago)` : ''}${valText(it) ? ' · ' + esc(valText(it)) : ''}${it.note ? ' · ' + esc(it.note) : ''}</div>
+      ${sg ? `<div class="sugg">Logbook shows ${esc(sg.what)} on ${esc(sg.date)}: new expiry ${esc(sg.exp)}. <a href="#" data-apply="${esc(it.item)}" data-exp="${esc(sg.exp)}" style="color:var(--accent)">Update</a></div>` : ''}
+      ${OPEN === it.item && !it.auto ? `<div class="ed" onclick="event.stopPropagation()"><div class="grid"><label>Renewed on<input type="date" id="r-done"></label><label>New expiry<input type="date" id="r-exp" value="${esc(it.exp)}"></label></div>
+        <div class="row" style="margin-top:8px"><button type="button" class="small" id="r-save">Save</button><button type="button" class="ghost small" id="r-cancel">Cancel</button><button type="button" class="danger small" id="r-del">Remove</button></div></div>` : ''}</div>`;
+  }).join('') || '<div class="note">No expiry dates yet. Import your logbook file, or add items below.</div>';
+  $('c-due').querySelectorAll('.due').forEach((el) => el.onclick = () => { if (el.dataset.auto) return; OPEN = OPEN === el.dataset.i ? null : el.dataset.i; renderDue(); });
+  $('c-due').querySelectorAll('[data-apply]').forEach((a) => a.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const it = DUE.find((x) => x.item === a.dataset.apply); if (it) { it.exp = a.dataset.exp; save(K.due, DUE); renderDue(); headline(); } });
+  if (OPEN && $('r-done')) {
+    const it = DUE.find((x) => x.item === OPEN);
+    $('r-done').oninput = () => { const n = renewed(it, $('r-done').value); if (n) $('r-exp').value = n; };
+    $('r-save').onclick = () => { if ($('r-exp').value) { it.exp = $('r-exp').value; if ($('r-done').value) it.done = $('r-done').value; save(K.due, DUE); } OPEN = null; renderDue(); headline(); };
+    $('r-cancel').onclick = () => { OPEN = null; renderDue(); };
+    let arm = 0; $('r-del').onclick = () => { if (Date.now() - arm > 4000) { arm = Date.now(); $('r-del').textContent = 'Tap again'; return; } DUE = DUE.filter((x) => x.item !== OPEN); save(K.due, DUE); OPEN = null; renderDue(); headline(); };
+  }
 }
-$('c-add').onclick = () => { const it = $('c-item').value.trim(), ex = $('c-exp').value; if (!it || !ex) return; DUE = DUE.filter((x) => x.item.toUpperCase() !== it.toUpperCase()); DUE.push({ item: it, exp: ex }); save(K.due, DUE); $('c-item').value = ''; $('c-exp').value = ''; renderDue(); headline(); };
+$('c-add').onclick = () => {
+  const it = $('c-item').value.trim().toUpperCase(), ex = $('c-exp').value, v = $('c-val').value; if (!it) return;
+  const o = DUE.find((x) => x.item.toUpperCase() === it) || (DUE.push({ item: it }), DUE[DUE.length - 1]);
+  if (ex) o.exp = ex; delete o.days; delete o.months;
+  if (v) { if (v[0] === 'd') o.days = +v.slice(1); else o.months = +v.slice(1); }
+  o.eom = $('c-eom').checked; o.window = $('c-win').checked;
+  save(K.due, DUE); ['c-item','c-exp'].forEach((id) => $(id).value = ''); $('c-val').value = ''; $('c-eom').checked = $('c-win').checked = false; renderDue(); headline();
+};
+// alert on opening, like the Excel pop-up
+function showAlert() {
+  const today = new Date().toISOString().slice(0, 10), L = dueList().filter((x) => x.exp);
+  const grp = [['Expired', L.filter((x) => x.exp < today)], ['Within 1 month', L.filter((x) => x.exp >= today && daysBetween(today, x.exp) <= 30)], ['Within 3 months', L.filter((x) => daysBetween(today, x.exp) > 30 && daysBetween(today, x.exp) <= 90)]].filter((g) => g[1].length);
+  let dismissed = ''; try { dismissed = localStorage.getItem('lb-alert-day') || ''; } catch (e) {}
+  if (!grp.length || dismissed === today) { $('alert').hidden = true; return; }
+  $('alert').hidden = false;
+  $('alert').innerHTML = `<div class="row" style="justify-content:space-between"><h2 style="margin:0;color:var(--warn)">Expiry alert</h2><button type="button" class="ghost small" id="al-x">Hide for today</button></div>` +
+    grp.map(([h, xs]) => `<h3>${h}</h3>` + xs.map((x) => { const l = daysBetween(today, x.exp); return `<div class="note" style="color:var(--fg)">• ${esc(x.exp)} — ${esc(x.item)} (${l < 0 ? -l + ' days ago' : l + ' days left'})</div>`; }).join('')).join('');
+  $('al-x').onclick = () => { try { localStorage.setItem('lb-alert-day', today); } catch (e) {} $('alert').hidden = true; };
+}
 
 // ---------- export / import ----------
 function share(name, text, type) {
@@ -542,7 +620,7 @@ function doImport(replace) {
   sortFL();
   if (save(K.f, FL) && save(K.bf, BF) && save(K.ty, TY) && save(K.due, DUE)) { m.className = 'msg ok'; m.textContent = replace ? `Imported ${FL.length} entries.` : `Added ${m.dataset.n} new entries; the rest were already here.`; }
   PENDING = null; $('i-replace').disabled = $('i-merge').disabled = true; $('i-file').value = '';
-  fillLists(); headline(); renderMore();
+  fillLists(); headline(); renderMore(); showAlert();
 }
 let impArm = 0;
 $('i-replace').onclick = () => { if (FL.length && Date.now() - impArm > 4000) { impArm = Date.now(); $('i-msg').className = 'msg warn'; $('i-msg').textContent = `This replaces the ${FL.length} entries on this phone. Tap Replace again to confirm.`; return; } doImport(true); };
@@ -564,11 +642,11 @@ function headline() {
   const all = {}; Object.values(BF).forEach((d) => NUMK.forEach((k) => { if (d[k]) all[k] = (all[k] || 0) + +d[k]; }));
   FL.forEach((f) => NUMK.forEach((k) => { if (f[k]) all[k] = (all[k] || 0) + +f[k]; }));
   const ea = easa(all), today = new Date().toISOString().slice(0, 10);
-  const soon = DUE.filter((d) => daysBetween(today, d.exp) <= 30).length;
+  const soon = dueList().filter((d) => d.exp && daysBetween(today, d.exp) <= 30).length;
   $('headline').innerHTML = FL.length ? `Total ${fmt(ea.total)} h · PIC ${fmt(ea.pic)} h · ${FL.length} entries` + (soon ? ` · <span class="warn">${soon} due within 30 days</span>` : '') : 'SACAA and EASA · works offline';
 }
 
-clearForm(); fillLists(); headline();
+clearForm(); fillLists(); headline(); showAlert();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
 }
 </script>
