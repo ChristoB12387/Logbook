@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Logbook">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1b2e">
+<script>window.LOCK_APP={id:"L",name:"Pilot Logbook"};</script><script src="lock.js"></script>
+<title>Pilot Logbook</title>
+<style>
+  :root { --bg:#0f1b2e; --panel:#16263f; --line:#2b4166; --fg:#eef3fb; --muted:#9fb1cc; --ok:#2fbf71; --bad:#ff5d5d; --warn:#ffb020; --accent:#5aa9ff; --in:#0b1526; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin:0; background:var(--bg); color:var(--fg); font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(90px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
+  h1 { font-size: 1.3rem; margin: 4px 0 2px; }
+  h2 { font-size: 1.02rem; margin: 0 0 10px; color: var(--accent); }
+  h3 { font-size: .9rem; margin: 14px 0 6px; color: var(--muted); font-weight: 600; }
+  .sub { color: var(--muted); font-size: .82rem; margin-bottom: 8px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 10px 0; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+  .full { grid-column: 1 / -1; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: .8rem; color: var(--muted); }
+  input, select, textarea { font: inherit; font-size: 1.05rem; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--in); color: var(--fg); width: 100%; min-height: 44px; }
+  input[type=date] { -webkit-appearance: none; appearance: none; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  button { font: inherit; font-weight: 600; min-height: 44px; padding: 10px 14px; border-radius: 999px; border: 1px solid var(--accent); background: var(--accent); color: #06121f; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--accent); }
+  button.danger { background: transparent; color: var(--bad); border-color: var(--bad); }
+  button.small { min-height: 34px; padding: 5px 12px; font-size: .85rem; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: var(--in); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+  .seg button { border: 0; background: transparent; color: var(--muted); min-height: 36px; padding: 6px 8px; font-size: .88rem; border-radius: 999px; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #06121f; }
+  nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: #0b1526ee; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(5,1fr); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); z-index: 20; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  nav.tabs button { background: transparent; border: 0; color: var(--muted); font-size: .74rem; min-height: 50px; padding: 4px 2px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  nav.tabs button b { font-size: 1.15rem; line-height: 1; }
+  nav.tabs button[aria-current="page"] { color: var(--accent); background: #16263f; }
+  .note { font-size: .8rem; color: var(--muted); }
+  .msg { font-size: .9rem; min-height: 1.2em; margin-top: 6px; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+  .kpis { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+  .kpi { background: var(--in); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .kpi .l { font-size: .74rem; color: var(--muted); }
+  .kpi .v { font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .flight { background: var(--in); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 8px; cursor: pointer; }
+  .flight .top { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+  .flight .top .t { font-variant-numeric: tabular-nums; color: var(--accent); white-space: nowrap; }
+  .flight .mid { font-size: .82rem; color: var(--muted); margin-top: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .chip { font-size: .72rem; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: right; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+  td:first-child, th:first-child { text-align: left; position: sticky; left: 0; background: var(--panel); }
+  tr.tot td { font-weight: 800; border-top: 2px solid var(--line); }
+  .cur { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .cur:last-child { border-bottom: 0; }
+  .cur .s { font-weight: 700; text-align: right; }
+  .cur .d { grid-column: 1 / -1; font-size: .8rem; color: var(--muted); }
+  details summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+  .sum { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 12px; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  .sum .k { color: var(--muted); }
+  .sum .v { text-align: right; font-weight: 700; }
+  [hidden] { display: none !important; }
+  .pill { display: inline-block; font-size: .72rem; padding: 1px 8px; border-radius: 999px; background: #2b4166; margin-left: 6px; vertical-align: middle; }
+  .hint { font-size: .78rem; color: var(--warn); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pilot Logbook</h1>
+  <div class="sub" id="headline">SACAA and EASA · works offline</div>
+
+  <!-- LOG -->
+  <section id="v-log">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 id="f-title" style="margin:0">New flight</h2><button type="button" class="ghost small" id="f-copy">Copy last flight</button></div>
+      <div class="grid" style="margin-top:10px">
+        <label>Date<input id="f-date" type="date"></label>
+        <label>Type<input id="f-type" list="dl-types" autocapitalize="characters" placeholder="AW189"></label>
+        <label>Registration<input id="f-reg" list="dl-regs" autocapitalize="characters" placeholder="A7-GAB"></label>
+        <label>PIC name<input id="f-pic" list="dl-pics" autocapitalize="characters" placeholder="SELF"></label>
+        <label>From<input id="f-from" list="dl-places" autocapitalize="characters" placeholder="FNLU"></label>
+        <label>To<input id="f-to" list="dl-places" autocapitalize="characters" placeholder="FNLU"></label>
+        <label class="full">Details / exercise<input id="f-details" autocapitalize="characters" placeholder="e.g. AW189 LPC, crew change"></label>
+      </div>
+      <div class="note" id="f-engine" style="margin-top:8px"></div>
+
+      <div id="f-flightblock">
+        <h3>Your function</h3>
+        <div class="seg" id="f-role" role="group" aria-label="Function"></div>
+        <div class="grid3" style="margin-top:10px">
+          <label>Day hours<input id="f-day" type="number" inputmode="decimal" step="0.1" placeholder="0.0"></label>
+          <label>Night hours<input id="f-night" type="number" inputmode="decimal" step="0.1" placeholder="0.0"></label>
+          <label>Total<input id="f-total" disabled></label>
+          <label>Landings day<input id="f-ldgD" type="number" inputmode="numeric" placeholder="0"></label>
+          <label>Landings night<input id="f-ldgN" type="number" inputmode="numeric" placeholder="0"></label>
+          <label>Deck landings (DL)<input id="f-dl" type="number" inputmode="numeric" placeholder="0"></label>
+        </div>
+        <h3>Operation</h3>
+        <div class="seg" id="f-ops" role="group" aria-label="Operation">
+          <button type="button" data-v="">None</button><button type="button" data-v="OFFS">Offshore</button><button type="button" data-v="HEMS">HEMS</button><button type="button" data-v="SLING">Sling</button>
+        </div>
+        <div class="grid3" style="margin-top:10px">
+          <label>IF actual (h)<input id="f-ifAct" type="number" inputmode="decimal" step="0.1" placeholder="0.0"></label>
+          <label>Nav aid<input id="f-ifAid" autocapitalize="characters" placeholder="ILS"></label>
+          <label>IF place<input id="f-ifPlace" autocapitalize="characters" placeholder="FNLU"></label>
+        </div>
+        <label style="flex-direction:row;align-items:center;gap:8px;margin-top:10px;font-size:.9rem;color:var(--fg)"><input id="f-instr" type="checkbox" style="width:22px;min-height:22px"> I was the instructor (adds the flight time as instructor time)</label>
+      </div>
+
+      <div id="f-fstdblock" hidden>
+        <h3>Simulator session</h3>
+        <div class="grid3">
+          <label>Session time (h)<input id="f-fstd" type="number" inputmode="decimal" step="0.1" placeholder="0.0"></label>
+          <label>IF in FSTD (h)<input id="f-ifFstd" type="number" inputmode="decimal" step="0.1" placeholder="0.0"></label>
+          <label>Instructing (h)<input id="f-insFstd" type="number" inputmode="decimal" step="0.1" placeholder="0.0"></label>
+          <label>Nav aid<input id="f-ifAid2" autocapitalize="characters" placeholder="ILS"></label>
+          <label>IF place<input id="f-ifPlace2" autocapitalize="characters" placeholder="OTBD"></label>
+        </div>
+      </div>
+
+      <details style="margin-top:12px"><summary>EASA times and remarks</summary>
+        <div class="grid" style="margin-top:10px">
+          <label>Departure time (UTC)<input id="f-dep" type="time"></label>
+          <label>Arrival time (UTC)<input id="f-arr" type="time"></label>
+          <label class="full">Remarks / endorsements<input id="f-remarks" autocapitalize="characters" placeholder="optional"></label>
+        </div>
+      </details>
+
+      <div class="msg" id="f-msg"></div>
+      <div class="row" style="margin-top:8px">
+        <button type="button" id="f-save">Save flight</button>
+        <button type="button" class="ghost" id="f-clear">Clear</button>
+        <button type="button" class="danger" id="f-del" hidden>Delete</button>
+      </div>
+      <details style="margin-top:12px"><summary>What goes in each logbook</summary>
+        <div class="note" id="f-preview" style="margin-top:8px"></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- LOGBOOK -->
+  <section id="v-book" hidden>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Flights</h2><div class="seg" id="b-fmt" style="min-width:180px"><button type="button" data-v="sacaa" aria-pressed="true">SACAA</button><button type="button" data-v="easa" aria-pressed="false">EASA</button></div></div>
+      <div class="grid" style="margin-top:10px">
+        <label>Search<input id="b-q" placeholder="type, reg, place, name…" autocapitalize="characters"></label>
+        <label>Year<select id="b-year"></select></label>
+      </div>
+      <div class="note" id="b-count" style="margin-top:8px"></div>
+      <div id="b-list"></div>
+      <div class="row" style="margin-top:10px;justify-content:center"><button type="button" class="ghost small" id="b-more" hidden>Show more</button></div>
+    </div>
+  </section>
+
+  <!-- TOTALS -->
+  <section id="v-tot" hidden>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Totals</h2><label style="flex-direction:row;align-items:center;gap:6px">Period <select id="t-per" style="width:auto"></select></label></div>
+      <div class="kpis" style="margin-top:10px" id="t-kpis"></div>
+    </div>
+    <div class="card">
+      <h2>EASA / ICAO totals</h2>
+      <div class="sum" id="t-easa"></div>
+      <div class="note" style="margin-top:8px">Worked out from the SACAA entries: SE = single-engine columns, multi-pilot = multi columns, IFR = IF actual, instructor = SE + ME instructor time. Simulator time is shown separately.</div>
+    </div>
+    <div class="card">
+      <h2>SACAA summary by type</h2>
+      <div class="scroll"><table id="t-sacaa"></table></div>
+      <div class="note" style="margin-top:8px" id="t-bfnote"></div>
+    </div>
+  </section>
+
+  <!-- CURRENCY -->
+  <section id="v-cur" hidden>
+    <div class="card">
+      <h2>Recency (last 90 days)</h2>
+      <div id="c-rec"></div>
+      <div class="note" style="margin-top:6px">3 take-offs and landings in the last 90 days to carry passengers; 3 at night (or an FSTD session where allowed) for night passengers. Your operator's rules may differ.</div>
+    </div>
+    <div class="card">
+      <h2>Due dates</h2>
+      <div id="c-due"></div>
+      <div class="grid" style="margin-top:10px">
+        <label>Item<input id="c-item" list="dl-dues" placeholder="e.g. AW189 OPC"></label>
+        <label>Expires<input id="c-exp" type="date"></label>
+      </div>
+      <div class="row" style="margin-top:8px"><button type="button" id="c-add">Add / update</button></div>
+      <datalist id="dl-dues"><option>Medical Class 1</option><option>Licence (ATPL/CPL)</option><option>AW189 type rating</option><option>AW189 OPC</option><option>AW189 LPC</option><option>AW139 OPC</option><option>Instrument rating</option><option>Line check</option><option>CRM</option><option>HUET</option><option>Dangerous goods</option><option>Passport</option></datalist>
+    </div>
+  </section>
+
+  <!-- MORE -->
+  <section id="v-more" hidden>
+    <div class="card">
+      <h2>Export</h2>
+      <div class="note">Opens in Excel or Numbers. The backup holds everything and can be imported again on any phone.</div>
+      <div class="row" style="margin-top:10px">
+        <button type="button" id="x-sacaa">SACAA logbook (CSV)</button>
+        <button type="button" id="x-easa">EASA logbook (CSV)</button>
+        <button type="button" class="ghost" id="x-backup">Full backup (JSON)</button>
+      </div>
+      <div class="msg" id="x-msg"></div>
+    </div>
+    <div class="card">
+      <h2>Import</h2>
+      <div class="note">Load a backup file, or the logbook file made from your Excel sheet. Choose whether it replaces what's on this phone or is added to it.</div>
+      <input type="file" id="i-file" accept=".json,application/json" style="margin-top:10px">
+      <div class="row" style="margin-top:8px"><button type="button" id="i-replace" disabled>Replace everything</button><button type="button" class="ghost" id="i-merge" disabled>Add new flights only</button></div>
+      <div class="msg" id="i-msg"></div>
+    </div>
+    <div class="card">
+      <h2>Aircraft types</h2>
+      <div class="note">The engine class decides which SACAA columns a flight goes into: single-engine, multi-engine (counted as multi-pilot in EASA), or simulator.</div>
+      <div id="ty-list" style="margin-top:8px"></div>
+      <div class="grid3" style="margin-top:10px">
+        <label>Type code<input id="ty-code" autocapitalize="characters" placeholder="H145"></label>
+        <label>Class<select id="ty-eng"><option value="M">Multi-engine</option><option value="S">Single-engine</option><option value="F">Simulator (FSTD)</option></select></label>
+        <label>&nbsp;<button type="button" id="ty-add">Save type</button></label>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Brought forward</h2>
+      <div class="note">Totals from before this logbook started, added into every total. They came from the fixed amounts in your Excel SACAA Summary.</div>
+      <div class="scroll" style="margin-top:8px"><table id="bf-table"></table></div>
+    </div>
+    <div class="card">
+      <h2>Storage</h2>
+      <div class="note" id="s-info"></div>
+      <div class="row" style="margin-top:8px"><button type="button" class="danger small" id="s-wipe">Delete all flights on this phone</button></div>
+      <div class="msg" id="s-msg"></div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button type="button" data-v="log" aria-current="page"><b>＋</b>Log</button>
+  <button type="button" data-v="book"><b>☰</b>Flights</button>
+  <button type="button" data-v="tot"><b>Σ</b>Totals</button>
+  <button type="button" data-v="cur"><b>⏱</b>Currency</button>
+  <button type="button" data-v="more"><b>⋯</b>More</button>
+</nav>
+
+<datalist id="dl-types"></datalist><datalist id="dl-regs"></datalist><datalist id="dl-pics"></datalist><datalist id="dl-places"></datalist>
+
+<script>
+{
+// ---------- columns ----------
+const NUMK = ['ldgD','ldgN','dl','hems','offs','sling','ifAct','ifFstd','insSE','insME','insFstd','fstd','sDD','sDP','sND','sNP','mDD','mDP','mDU','mDC','mND','mNP','mNU','mNC'];
+const SAC = [ // SACAA columns as in the paper logbook / Excel sheet
+  ['ldgD','Ldg day'],['ldgN','Ldg night'],['dl','DL'],['hems','HEMS'],['offs','OFFS'],['sling','Sling'],
+  ['ifAct','IF actual'],['ifFstd','IF FSTD'],['insSE','Instr SE'],['insME','Instr ME'],['insFstd','Instr FSTD'],['fstd','FSTD'],
+  ['sDD','SE day dual'],['sDP','SE day PIC'],['sND','SE night dual'],['sNP','SE night PIC'],
+  ['mDD','ME day dual'],['mDP','ME day PIC'],['mDU','ME day PICUS'],['mDC','ME day co-pilot'],
+  ['mND','ME night dual'],['mNP','ME night PIC'],['mNU','ME night PICUS'],['mNC','ME night co-pilot']];
+const SACLBL = Object.fromEntries(SAC);
+const g = (d, ...k) => k.reduce((s, x) => s + (+d[x] || 0), 0);
+function easa(d) {
+  const se = g(d,'sDD','sDP','sND','sNP'), mp = g(d,'mDD','mDP','mDU','mDC','mND','mNP','mNU','mNC');
+  return { se, mp, total: se + mp, ldgD: g(d,'ldgD'), ldgN: g(d,'ldgN'), night: g(d,'sND','sNP','mND','mNP','mNU','mNC'), ifr: g(d,'ifAct'),
+    offs: g(d,'offs'), pic: g(d,'sDP','sNP','mDP','mNP'), picus: g(d,'mDU','mNU'), cop: g(d,'mDC','mNC'), dual: g(d,'sDD','sND','mDD','mND'),
+    ins: g(d,'insSE','insME'), fstd: g(d,'fstd'), ifFstd: g(d,'ifFstd'), insFstd: g(d,'insFstd') };
+}
+const EASAL = [['se','Single-pilot SE'],['mp','Multi-pilot'],['total','Total flight time'],['ldgD','Landings day'],['ldgN','Landings night'],['night','Night'],['ifr','IFR'],['offs','Offshore'],['pic','PIC'],['picus','PICUS'],['cop','Co-pilot'],['dual','Dual'],['ins','Instructor'],['fstd','FSTD sessions'],['ifFstd','IF in FSTD'],['insFstd','Instructing in FSTD']];
+const COUNTK = new Set(['ldgD','ldgN','dl']);
+const fmt = (v, k) => COUNTK.has(k) ? String(Math.round(v)) : (Math.round(v * 10) / 10).toFixed(1);
+const flightTime = (d) => g(d,'sDD','sDP','sND','sNP','mDD','mDP','mDU','mDC','mND','mNP','mNU','mNC');
+
+// ---------- storage ----------
+const K = { f: 'lb-flights', bf: 'lb-bf', ty: 'lb-types', due: 'lb-dues' };
+const load = (k, def) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; } catch (e) { return def; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { alertMsg('Could not save on this phone: ' + e.message); return false; } };
+const DEFTYPES = [{code:'AW189',engine:'M'},{code:'AW139',engine:'M'},{code:'AW189 FFS C',engine:'F'},{code:'AW139 SIM',engine:'F'}];
+let FL = load(K.f, []), BF = load(K.bf, {}), TY = load(K.ty, DEFTYPES), DUE = load(K.due, []);
+const persist = () => save(K.f, FL);
+const sortFL = () => FL.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.id < b.id ? -1 : 1));
+const engineOf = (t) => (TY.find((x) => x.code.toUpperCase() === String(t || '').trim().toUpperCase()) || {}).engine || null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (id) => { const v = parseFloat(String($(id).value).replace(',', '.')); return Number.isFinite(v) ? v : 0; };
+const r1 = (x) => Math.round(x * 100) / 100;
+function alertMsg(m) { const e = $('f-msg'); e.className = 'msg bad'; e.textContent = m; }
+
+// ---------- tabs ----------
+let VIEW = 'log';
+function show(v) {
+  VIEW = v;
+  ['log','book','tot','cur','more'].forEach((x) => { $('v-' + x).hidden = x !== v; });
+  document.querySelectorAll('#tabs button').forEach((b) => { if (b.dataset.v === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  if (v === 'book') renderBook(); if (v === 'tot') renderTotals(); if (v === 'cur') renderCur(); if (v === 'more') renderMore();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.v)));
+
+// ---------- entry form ----------
+const ROLES = { S: [['PIC','PIC'],['DUAL','Dual']], M: [['PIC','PIC'],['PICUS','PICUS'],['COP','Co-pilot'],['DUAL','Dual']] };
+let ROLE = 'PIC', OPS = '', EDIT = null;
+function segSet(id, val) { document.querySelectorAll('#' + id + ' button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === val))); }
+function buildRoles(eng) {
+  const r = ROLES[eng] || ROLES.M;
+  if (!r.some((x) => x[0] === ROLE)) ROLE = 'PIC';
+  $('f-role').innerHTML = r.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('');
+  $('f-role').querySelectorAll('button').forEach((b) => b.onclick = () => { ROLE = b.dataset.v; segSet('f-role', ROLE); const p = $('f-pic'); if (ROLE !== 'PIC' && p.value.trim().toUpperCase() === 'SELF') { p.value = ''; p.placeholder = 'Captain\'s name'; p.focus(); } else if (ROLE === 'PIC' && !p.value.trim()) p.value = 'SELF'; preview(); });
+  segSet('f-role', ROLE);
+}
+document.querySelectorAll('#f-ops button').forEach((b) => b.onclick = () => { OPS = b.dataset.v; segSet('f-ops', OPS); preview(); });
+function typeChanged() {
+  const t = $('f-type').value.trim().toUpperCase(), e = engineOf(t);
+  $('f-fstdblock').hidden = e !== 'F'; $('f-flightblock').hidden = e === 'F';
+  $('f-engine').innerHTML = !t ? '' : e === 'S' ? 'Single-engine type: time goes in the SACAA single-engine columns and EASA single-pilot SE.' : e === 'M' ? 'Multi-engine type: time goes in the SACAA multi-engine columns and EASA multi-pilot.' : e === 'F' ? 'Simulator: logged as an FSTD session.' : `<span class="hint">New type "${esc(t)}": choose its class below (or add it under More → Aircraft types).</span> <select id="f-newcls" style="width:auto;min-height:36px;margin-left:6px"><option value="">Class…</option><option value="M">Multi-engine</option><option value="S">Single-engine</option><option value="F">Simulator</option></select>`;
+  const nc = $('f-newcls'); if (nc) nc.onchange = () => { if (nc.value) { TY.push({ code: t, engine: nc.value }); save(K.ty, TY); fillLists(); typeChanged(); } };
+  buildRoles(e === 'S' ? 'S' : 'M');
+  preview();
+}
+$('f-type').addEventListener('input', typeChanged);
+['f-day','f-night','f-ldgD','f-ldgN','f-dl','f-ifAct','f-fstd','f-ifFstd','f-insFstd','f-instr'].forEach((id) => $(id).addEventListener('input', preview));
+$('f-instr').addEventListener('change', preview);
+
+function buildEntry() {
+  const t = $('f-type').value.trim().toUpperCase(), e = engineOf(t);
+  const f = { date: $('f-date').value, type: t };
+  const s = (id, k) => { const v = $(id).value.trim().toUpperCase(); if (v) f[k] = v; };
+  s('f-reg','reg'); s('f-pic','pic'); s('f-from','from'); s('f-to','to'); s('f-details','details'); s('f-remarks','remarks');
+  if ($('f-dep').value) f.dep = $('f-dep').value; if ($('f-arr').value) f.arr = $('f-arr').value;
+  const put = (k, v) => { if (v) f[k] = r1((f[k] || 0) + v); };
+  if (e === 'F') {
+    put('fstd', num('f-fstd')); put('ifFstd', num('f-ifFstd')); put('insFstd', num('f-insFstd'));
+    const a = $('f-ifAid2').value.trim().toUpperCase(), p = $('f-ifPlace2').value.trim().toUpperCase();
+    if (a) f.ifAid = a; if (p) f.ifPlace = p;
+    return { f, e };
+  }
+  const day = num('f-day'), night = num('f-night'), tot = day + night;
+  const S = e === 'S';
+  const col = { PIC: S ? ['sDP','sNP'] : ['mDP','mNP'], DUAL: S ? ['sDD','sND'] : ['mDD','mND'], PICUS: ['mDU','mNU'], COP: ['mDC','mNC'] }[ROLE] || (S ? ['sDP','sNP'] : ['mDP','mNP']);
+  put(col[0], day); put(col[1], night);
+  put('ldgD', num('f-ldgD')); put('ldgN', num('f-ldgN')); put('dl', num('f-dl'));
+  if (OPS) { f.ops = OPS; put({ OFFS: 'offs', HEMS: 'hems', SLING: 'sling' }[OPS], tot); }
+  put('ifAct', num('f-ifAct'));
+  const a = $('f-ifAid').value.trim().toUpperCase(), p = $('f-ifPlace').value.trim().toUpperCase();
+  if (a) f.ifAid = a; if (p) f.ifPlace = p;
+  if ($('f-instr').checked) put(S ? 'insSE' : 'insME', tot);
+  return { f, e };
+}
+function preview() {
+  const { f, e } = buildEntry();
+  $('f-total').value = e === 'F' ? '' : (num('f-day') + num('f-night')).toFixed(1);
+  const sac = SAC.filter(([k]) => f[k]).map(([k, l]) => `${l} ${fmt(f[k], k)}`).join(' · ') || '—';
+  const ea = easa(f); const ez = EASAL.filter(([k]) => ea[k]).map(([k, l]) => `${l} ${fmt(ea[k], k === 'ldgD' || k === 'ldgN' ? 'ldgD' : k)}`).join(' · ') || '—';
+  $('f-preview').innerHTML = `<b>SACAA:</b> ${esc(sac)}<br><b>EASA:</b> ${esc(ez)}`;
+}
+function clearForm(keepDate) {
+  EDIT = null; $('f-title').textContent = 'New flight'; $('f-del').hidden = true; $('f-save').textContent = 'Save flight';
+  ['f-type','f-reg','f-pic','f-from','f-to','f-details','f-day','f-night','f-ldgD','f-ldgN','f-dl','f-ifAct','f-ifAid','f-ifPlace','f-fstd','f-ifFstd','f-insFstd','f-ifAid2','f-ifPlace2','f-dep','f-arr','f-remarks'].forEach((id) => $(id).value = '');
+  $('f-instr').checked = false; OPS = ''; segSet('f-ops', ''); ROLE = 'PIC';
+  if (!keepDate) $('f-date').value = new Date().toISOString().slice(0, 10);
+  $('f-pic').value = 'SELF';
+  typeChanged();
+}
+function fillForm(f, asCopy) {
+  clearForm(true);
+  $('f-date').value = asCopy ? new Date().toISOString().slice(0, 10) : f.date;
+  $('f-type').value = f.type || ''; $('f-reg').value = f.reg || ''; $('f-pic').value = f.pic || ''; $('f-from').value = f.from || ''; $('f-to').value = f.to || '';
+  $('f-details').value = asCopy ? '' : (f.details || ''); $('f-remarks').value = asCopy ? '' : (f.remarks || '');
+  const e = engineOf(f.type);
+  ROLE = g(f,'mDU','mNU') ? 'PICUS' : g(f,'mDC','mNC') ? 'COP' : g(f,'sDD','sND','mDD','mND') && !g(f,'sDP','sNP','mDP','mNP') ? 'DUAL' : 'PIC';
+  typeChanged();
+  OPS = f.ops || ''; segSet('f-ops', OPS);
+  if (!asCopy) {
+    const day = g(f,'sDD','sDP','mDD','mDP','mDU','mDC'), night = g(f,'sND','sNP','mND','mNP','mNU','mNC');
+    if (day) $('f-day').value = r1(day); if (night) $('f-night').value = r1(night);
+    ['ldgD','ldgN','dl','ifAct','fstd','ifFstd','insFstd'].forEach((k) => { if (f[k]) $('f-' + k).value = f[k]; });
+    if (e === 'F') { $('f-ifAid2').value = f.ifAid || ''; $('f-ifPlace2').value = f.ifPlace || ''; } else { $('f-ifAid').value = f.ifAid || ''; $('f-ifPlace').value = f.ifPlace || ''; }
+    $('f-instr').checked = !!g(f,'insSE','insME');
+    $('f-dep').value = f.dep || ''; $('f-arr').value = f.arr || '';
+    EDIT = f.id; $('f-title').textContent = 'Edit flight'; $('f-del').hidden = false; $('f-save').textContent = 'Save changes';
+  }
+  preview();
+}
+$('f-clear').onclick = () => { clearForm(); $('f-msg').textContent = ''; };
+$('f-copy').onclick = () => { const last = FL[FL.length - 1]; if (last) { fillForm(last, true); $('f-msg').className = 'msg'; $('f-msg').textContent = 'Copied type, registration, PIC and places from your last flight. Enter today\'s times.'; } };
+$('f-save').onclick = () => {
+  const { f, e } = buildEntry(), m = $('f-msg');
+  if (!f.date) return alertMsg('Enter the date.');
+  if (!f.type) return alertMsg('Enter the aircraft type.');
+  if (!e) return alertMsg('Choose the class for this new type first.');
+  if (e === 'F' ? !f.fstd : !flightTime(f)) return alertMsg(e === 'F' ? 'Enter the session time.' : 'Enter the day or night hours.');
+  if (e !== 'F' && num('f-ifAct') > num('f-day') + num('f-night') + 1e-9) return alertMsg('IF actual can\'t be more than the flight time.');
+  if (EDIT) { const i = FL.findIndex((x) => x.id === EDIT); f.id = EDIT; FL[i] = f; }
+  else { f.id = 'n' + Date.now().toString(36); FL.push(f); }
+  sortFL();
+  if (!persist()) return;
+  const was = EDIT; clearForm(true);
+  m.className = 'msg ok'; m.textContent = was ? 'Changes saved.' : `Saved: ${f.date} ${f.type} ${f.reg || ''} — ${e === 'F' ? fmt(f.fstd) + ' h FSTD' : fmt(flightTime(f)) + ' h'}.`;
+  fillLists(); headline();
+};
+let delArm = 0;
+$('f-del').onclick = () => {
+  if (Date.now() - delArm > 4000) { delArm = Date.now(); $('f-del').textContent = 'Tap again to delete'; setTimeout(() => { $('f-del').textContent = 'Delete'; }, 4000); return; }
+  FL = FL.filter((x) => x.id !== EDIT); persist(); clearForm(true); $('f-msg').className = 'msg ok'; $('f-msg').textContent = 'Flight deleted.'; headline();
+};
+
+function fillLists() {
+  const uniq = (k, n) => [...new Set(FL.slice(-800).reverse().map((f) => f[k]).filter(Boolean))].slice(0, n);
+  $('dl-types').innerHTML = TY.map((t) => `<option value="${esc(t.code)}">`).join('');
+  $('dl-regs').innerHTML = uniq('reg', 60).map((x) => `<option value="${esc(x)}">`).join('');
+  $('dl-pics').innerHTML = uniq('pic', 60).map((x) => `<option value="${esc(x)}">`).join('');
+  $('dl-places').innerHTML = [...new Set([...uniq('from', 60), ...uniq('to', 60)])].map((x) => `<option value="${esc(x)}">`).join('');
+}
+
+// ---------- logbook list ----------
+let FMT = 'sacaa', SHOWN = 60;
+document.querySelectorAll('#b-fmt button').forEach((b) => b.onclick = () => { FMT = b.dataset.v; segSet('b-fmt', FMT); renderBook(); });
+$('b-q').addEventListener('input', () => { SHOWN = 60; renderBook(); });
+$('b-year').addEventListener('change', () => { SHOWN = 60; renderBook(); });
+$('b-more').onclick = () => { SHOWN += 100; renderBook(); };
+function renderBook() {
+  const years = [...new Set(FL.map((f) => f.date.slice(0, 4)))].sort().reverse();
+  const cur = $('b-year').value;
+  $('b-year').innerHTML = '<option value="">All years</option>' + years.map((y) => `<option${y === cur ? ' selected' : ''}>${y}</option>`).join('');
+  const q = $('b-q').value.trim().toUpperCase(), y = $('b-year').value;
+  const list = FL.filter((f) => (!y || f.date.startsWith(y)) && (!q || [f.type, f.reg, f.pic, f.from, f.to, f.details, f.remarks, f.ops].join(' ').toUpperCase().includes(q))).slice().reverse();
+  const tt = list.reduce((s, f) => s + flightTime(f), 0), ts = list.reduce((s, f) => s + g(f, 'fstd'), 0);
+  $('b-count').textContent = `${list.length} entries · ${fmt(tt)} h flight` + (ts ? ` · ${fmt(ts)} h FSTD` : '');
+  $('b-list').innerHTML = list.slice(0, SHOWN).map((f) => {
+    const e = engineOf(f.type), ft = flightTime(f);
+    let chips;
+    if (FMT === 'sacaa') chips = SAC.filter(([k]) => f[k]).map(([k, l]) => `<span class="chip">${l} ${fmt(f[k], k)}</span>`);
+    else { const ea = easa(f); chips = EASAL.filter(([k]) => ea[k] && k !== 'total').map(([k, l]) => `<span class="chip">${l} ${fmt(ea[k], k === 'ldgN' ? 'ldgD' : k)}</span>`); }
+    const when = FMT === 'easa' && (f.dep || f.arr) ? ` · ${esc(f.dep || '--:--')}–${esc(f.arr || '--:--')}` : '';
+    return `<div class="flight" data-id="${esc(f.id)}"><div class="top"><span>${esc(f.date)} · ${esc(f.type)}${f.reg ? ' · ' + esc(f.reg) : ''}</span><span class="t">${e === 'F' || (!ft && f.fstd) ? fmt(g(f, 'fstd')) + ' FSTD' : fmt(ft) + ' h'}</span></div>
+      <div class="mid">${esc([f.from, f.to].filter(Boolean).join(' → ') || '')}${when}${f.pic ? ' · PIC ' + esc(f.pic) : ''}${f.details ? ' · ' + esc(f.details) : ''}${f.ops ? ' · ' + esc(f.ops) : ''}${f.remarks ? ' · ' + esc(f.remarks) : ''}</div>
+      <div class="chips">${chips.join('')}</div></div>`;
+  }).join('') || '<div class="note" style="margin-top:10px">No flights yet. Import your logbook under More, or log one under Log.</div>';
+  $('b-more').hidden = list.length <= SHOWN;
+  $('b-list').querySelectorAll('.flight').forEach((el) => el.onclick = () => { const f = FL.find((x) => x.id === el.dataset.id); if (f) { show('log'); fillForm(f); } });
+}
+
+// ---------- totals ----------
+function periodFilter() {
+  const p = $('t-per').value, today = new Date().toISOString().slice(0, 10);
+  if (!p) return { fn: () => true, bf: true, label: 'all time, including brought forward' };
+  if (p === '90' || p === '365') { const d = new Date(Date.now() - (+p) * 864e5).toISOString().slice(0, 10); return { fn: (f) => f.date > d && f.date <= today, bf: false, label: `last ${p} days` }; }
+  return { fn: (f) => f.date.startsWith(p), bf: false, label: p };
+}
+function renderTotals() {
+  const years = [...new Set(FL.map((f) => f.date.slice(0, 4)))].sort().reverse(), cur = $('t-per').value;
+  $('t-per').innerHTML = `<option value="">All time</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option>` + years.map((y) => `<option value="${y}">${y}</option>`).join('');
+  $('t-per').value = cur;
+  const P = periodFilter(), byType = {}, all = {};
+  const add = (t, d) => { const o = byType[t] || (byType[t] = {}); NUMK.forEach((k) => { if (d[k]) { o[k] = (o[k] || 0) + +d[k]; all[k] = (all[k] || 0) + +d[k]; } }); };
+  if (P.bf) Object.entries(BF).forEach(([t, d]) => add(t, d));
+  FL.filter(P.fn).forEach((f) => add(f.type, f));
+  const ea = easa(all);
+  $('t-kpis').innerHTML = [['Total flight', ea.total], ['PIC', ea.pic], ['Multi-pilot', ea.mp], ['Night', ea.night], ['Offshore', ea.offs], ['FSTD', ea.fstd]].map(([l, v]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${fmt(v)}</div></div>`).join('');
+  $('t-easa').innerHTML = EASAL.map(([k, l]) => `<div class="k">${l}</div><div class="v">${fmt(ea[k] || 0, k === 'ldgN' ? 'ldgD' : k)}</div>`).join('');
+  const types = Object.keys(byType).sort((a, b) => flightTime(byType[b]) + g(byType[b], 'fstd') - flightTime(byType[a]) - g(byType[a], 'fstd'));
+  const cols = SAC.filter(([k]) => all[k]);
+  $('t-sacaa').innerHTML = `<thead><tr><th>Type</th>${cols.map(([, l]) => `<th>${l}</th>`).join('')}<th>Type total</th></tr></thead><tbody>` +
+    types.map((t) => `<tr><td>${esc(t)}</td>${cols.map(([k]) => `<td>${byType[t][k] ? fmt(byType[t][k], k) : ''}</td>`).join('')}<td>${fmt(flightTime(byType[t]) + g(byType[t], 'fstd'))}</td></tr>`).join('') +
+    `<tr class="tot"><td>Total</td>${cols.map(([k]) => `<td>${fmt(all[k], k)}</td>`).join('')}<td>${fmt(flightTime(all) + g(all, 'fstd'))}</td></tr></tbody>`;
+  $('t-bfnote').textContent = `Period: ${P.label}. Type total is flight time plus simulator session time, as in your Excel summary.`;
+}
+$('t-per').addEventListener('change', renderTotals);
+
+// ---------- currency ----------
+const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
+function renderCur() {
+  const today = new Date().toISOString().slice(0, 10), from = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+  const recent = FL.filter((f) => f.date > from && f.date <= today);
+  const types = [...new Set(FL.slice(-400).map((f) => f.type))].filter((t) => engineOf(t) !== 'F');
+  $('c-rec').innerHTML = types.map((t) => {
+    const r = recent.filter((f) => f.type === t), ld = r.reduce((s, f) => s + g(f, 'ldgD', 'ldgN'), 0), ln = r.reduce((s, f) => s + g(f, 'ldgN'), 0);
+    // date the 3rd most recent landing drops out of the 90 days
+    const ev = []; FL.filter((f) => f.type === t && f.date <= today).forEach((f) => { for (let i = 0; i < g(f, 'ldgD', 'ldgN'); i++) ev.push(f.date); });
+    ev.sort(); const third = ev[ev.length - 3];
+    const until = third ? new Date(new Date(third).getTime() + 90 * 864e5).toISOString().slice(0, 10) : null;
+    const last = FL.filter((f) => f.type === t).map((f) => f.date).sort().pop();
+    const ok = ld >= 3, left = until ? daysBetween(today, until) : -1;
+    return `<div class="cur"><div><b>${esc(t)}</b></div><div class="s ${ok ? (left <= 14 ? 'warn' : 'ok') : 'bad'}">${ok ? 'Current' : 'Not current'}</div>
+      <div class="d">${Math.round(ld)} landings in 90 days (${Math.round(ln)} at night) · last flown ${esc(last || '—')}${ok && until ? ` · current until ${until} (${left} days)` : ''}</div></div>`;
+  }).join('') || '<div class="note">No flights logged yet.</div>';
+  renderDue();
+}
+function renderDue() {
+  const today = new Date().toISOString().slice(0, 10);
+  const list = DUE.slice().sort((a, b) => a.exp < b.exp ? -1 : 1);
+  $('c-due').innerHTML = list.map((d, i) => { const left = daysBetween(today, d.exp); const cls = left < 0 ? 'bad' : left <= 30 ? 'warn' : 'ok';
+    return `<div class="cur"><div><b>${esc(d.item)}</b></div><div class="s ${cls}">${left < 0 ? 'Expired' : left + ' days'}</div><div class="d">Expires ${esc(d.exp)} · <a href="#" data-del="${esc(d.item)}" style="color:var(--muted)">remove</a></div></div>`; }).join('') || '<div class="note">Add your medical, licence, OPC/LPC and other expiry dates below.</div>';
+  $('c-due').querySelectorAll('[data-del]').forEach((a) => a.onclick = (e) => { e.preventDefault(); DUE = DUE.filter((x) => x.item !== a.dataset.del); save(K.due, DUE); renderDue(); headline(); });
+}
+$('c-add').onclick = () => { const it = $('c-item').value.trim(), ex = $('c-exp').value; if (!it || !ex) return; DUE = DUE.filter((x) => x.item.toUpperCase() !== it.toUpperCase()); DUE.push({ item: it, exp: ex }); save(K.due, DUE); $('c-item').value = ''; $('c-exp').value = ''; renderDue(); headline(); };
+
+// ---------- export / import ----------
+function share(name, text, type) {
+  const file = new File([text], name, { type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: name }).catch(() => {});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+const csvq = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const stamp = () => new Date().toISOString().slice(0, 10);
+$('x-sacaa').onclick = () => {
+  const head = ['Date','Type','Reg','PIC','From','To','Details', ...SAC.slice(0, 6).map((x) => x[1]), 'Nav aid', 'IF place', ...SAC.slice(6).map((x) => x[1]), 'Remarks'];
+  const rows = FL.map((f) => [f.date, f.type, f.reg, f.pic, f.from, f.to, f.details, ...SAC.slice(0, 6).map(([k]) => f[k] || ''), f.ifAid, f.ifPlace, ...SAC.slice(6).map(([k]) => f[k] || ''), [f.ops, f.remarks].filter(Boolean).join(' ')]);
+  share(`SACAA-logbook-${stamp()}.csv`, [head, ...rows].map((r) => r.map(csvq).join(',')).join('\n'), 'text/csv');
+};
+$('x-easa').onclick = () => {
+  const head = ['Date','Departure place','Departure time','Arrival place','Arrival time','Type','Registration','SP SE','SP ME','Multi-pilot','Total','PIC name','Landings day','Landings night','Night','IFR','Offshore','PIC','PICUS','Co-pilot','Dual','Instructor','FSTD date','FSTD type','FSTD time','Remarks'];
+  const rows = FL.map((f) => { const e = easa(f), F = engineOf(f.type) === 'F';
+    return [f.date, f.from, f.dep, f.to, f.arr, F ? '' : f.type, F ? '' : f.reg, e.se || '', '', e.mp || '', e.total || '', f.pic, e.ldgD || '', e.ldgN || '', e.night || '', e.ifr || '', e.offs || '', e.pic || '', e.picus || '', e.cop || '', e.dual || '', e.ins || '', F ? f.date : '', F ? f.type : '', F ? (e.fstd || '') : '', [f.details, f.ops, f.remarks].filter(Boolean).join(' ')]; });
+  share(`EASA-logbook-${stamp()}.csv`, [head, ...rows].map((r) => r.map(csvq).join(',')).join('\n'), 'text/csv');
+};
+$('x-backup').onclick = () => share(`logbook-backup-${stamp()}.json`, JSON.stringify({ app: 'aw-logbook', version: 1, exported: stamp(), types: TY, bf: BF, dues: DUE, flights: FL }), 'application/json');
+let PENDING = null;
+$('i-file').addEventListener('change', async () => {
+  const file = $('i-file').files[0], m = $('i-msg'); PENDING = null; $('i-replace').disabled = $('i-merge').disabled = true;
+  if (!file) return;
+  try {
+    const d = JSON.parse(await file.text());
+    if (d.app !== 'aw-logbook' || !Array.isArray(d.flights)) throw new Error('not a logbook file');
+    PENDING = d; $('i-replace').disabled = $('i-merge').disabled = false;
+    const tt = d.flights.reduce((s, f) => s + flightTime(f), 0);
+    m.className = 'msg'; m.textContent = `${d.flights.length} entries (${fmt(tt)} h flight), ${Object.keys(d.bf || {}).length} brought-forward types, from ${d.exported || 'unknown date'}.`;
+  } catch (e) { m.className = 'msg bad'; m.textContent = 'That file could not be read: ' + e.message; }
+});
+function doImport(replace) {
+  const d = PENDING, m = $('i-msg'); if (!d) return;
+  if (replace) { FL = d.flights.slice(); BF = d.bf || {}; if (d.types) TY = d.types; if (d.dues) DUE = d.dues; }
+  else {
+    const key = (f) => [f.date, f.type, f.reg, flightTime(f) + g(f, 'fstd'), f.from, f.to].join('|');
+    const have = new Set(FL.map(key)); let n = 0;
+    d.flights.forEach((f) => { if (!have.has(key(f))) { FL.push({ ...f, id: f.id && !FL.some((x) => x.id === f.id) ? f.id : 'm' + Date.now().toString(36) + n }); n++; } });
+    (d.types || []).forEach((t) => { if (!engineOf(t.code)) TY.push(t); });
+    m.dataset.n = n;
+  }
+  sortFL();
+  if (save(K.f, FL) && save(K.bf, BF) && save(K.ty, TY) && save(K.due, DUE)) { m.className = 'msg ok'; m.textContent = replace ? `Imported ${FL.length} entries.` : `Added ${m.dataset.n} new entries; the rest were already here.`; }
+  PENDING = null; $('i-replace').disabled = $('i-merge').disabled = true; $('i-file').value = '';
+  fillLists(); headline(); renderMore();
+}
+let impArm = 0;
+$('i-replace').onclick = () => { if (FL.length && Date.now() - impArm > 4000) { impArm = Date.now(); $('i-msg').className = 'msg warn'; $('i-msg').textContent = `This replaces the ${FL.length} entries on this phone. Tap Replace again to confirm.`; return; } doImport(true); };
+$('i-merge').onclick = () => doImport(false);
+
+function renderMore() {
+  $('ty-list').innerHTML = TY.map((t) => `<span class="chip" style="font-size:.8rem;margin:2px">${esc(t.code)} · ${t.engine === 'S' ? 'SE' : t.engine === 'M' ? 'ME' : 'FSTD'}</span>`).join(' ');
+  const keys = [...new Set(Object.values(BF).flatMap((o) => Object.keys(o)))];
+  const cols = SAC.filter(([k]) => keys.includes(k));
+  $('bf-table').innerHTML = Object.keys(BF).length ? `<thead><tr><th>Type</th>${cols.map(([, l]) => `<th>${l}</th>`).join('')}</tr></thead><tbody>` + Object.entries(BF).map(([t, o]) => `<tr><td>${esc(t)}</td>${cols.map(([k]) => `<td>${o[k] ? fmt(o[k], k) : ''}</td>`).join('')}</tr>`).join('') + '</tbody>' : '<tr><td>None</td></tr>';
+  let bytes = 0; try { bytes = (localStorage.getItem(K.f) || '').length; } catch (e) {}
+  $('s-info').textContent = `${FL.length} entries stored on this phone (${Math.round(bytes / 1024)} KB). Make a full backup now and then, and keep it in Files or iCloud.`;
+}
+$('ty-add').onclick = () => { const c = $('ty-code').value.trim().toUpperCase(); if (!c) return; TY = TY.filter((t) => t.code.toUpperCase() !== c); TY.push({ code: c, engine: $('ty-eng').value }); save(K.ty, TY); $('ty-code').value = ''; fillLists(); renderMore(); typeChanged(); };
+let wipeArm = 0;
+$('s-wipe').onclick = () => { if (Date.now() - wipeArm > 4000) { wipeArm = Date.now(); $('s-msg').className = 'msg warn'; $('s-msg').textContent = 'Tap again to delete every flight and brought-forward total on this phone. Make a backup first.'; return; } FL = []; BF = {}; persist(); save(K.bf, BF); $('s-msg').className = 'msg ok'; $('s-msg').textContent = 'Deleted.'; renderMore(); headline(); };
+
+function headline() {
+  const all = {}; Object.values(BF).forEach((d) => NUMK.forEach((k) => { if (d[k]) all[k] = (all[k] || 0) + +d[k]; }));
+  FL.forEach((f) => NUMK.forEach((k) => { if (f[k]) all[k] = (all[k] || 0) + +f[k]; }));
+  const ea = easa(all), today = new Date().toISOString().slice(0, 10);
+  const soon = DUE.filter((d) => daysBetween(today, d.exp) <= 30).length;
+  $('headline').innerHTML = FL.length ? `Total ${fmt(ea.total)} h · PIC ${fmt(ea.pic)} h · ${FL.length} entries` + (soon ? ` · <span class="warn">${soon} due within 30 days</span>` : '') : 'SACAA and EASA · works offline';
+}
+
+clearForm(); fillLists(); headline();
+if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+</script>
+</body>
+</html>
