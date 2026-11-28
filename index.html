@@ -249,6 +249,7 @@
       <div class="row" style="margin-top:10px">
         <button type="button" id="x-sacaa">SACAA logbook (CSV)</button>
         <button type="button" id="x-easa">EASA logbook (CSV)</button>
+        <button type="button" id="x-sum">Summary (CSV)</button>
         <button type="button" class="ghost" id="x-backup">Full backup (JSON)</button>
       </div>
       <div class="msg" id="x-msg"></div>
@@ -668,8 +669,8 @@ const stamp = () => new Date().toISOString().slice(0, 10);
 const EXP = () => { const a = $('x-from').value || '0000', b = $('x-to').value || '9999'; return FL.filter((f) => f.date >= a && f.date <= b); };
 const rng = () => ($('x-from').value || $('x-to').value) ? `${$('x-from').value || 'start'}-to-${$('x-to').value || stamp()}` : stamp();
 $('x-sacaa').onclick = () => {
-  const head = ['Date','Start','Shutdown','Type','Reg','PIC','From','To','Details', ...SAC.slice(0, 6).map((x) => x[1]), 'Nav aid', 'IF place', ...SAC.slice(6).map((x) => x[1]), 'Remarks'];
-  const rows = EXP().map((f) => [f.date, f.dep, f.arr, f.type, f.reg, f.pic, f.from, f.to, f.details, ...SAC.slice(0, 6).map(([k]) => f[k] || ''), f.ifAid, f.ifPlace, ...SAC.slice(6).map(([k]) => f[k] || ''), [f.ops, f.remarks].filter(Boolean).join(' ')]);
+  const head = ['Date','Start','Shutdown','Type','Reg','PIC','From','To','Details', 'Nav aid', 'IF place', ...SAC.slice(6).map((x) => x[1]), 'Remarks'];
+  const rows = EXP().map((f) => [f.date, f.dep, f.arr, f.type, f.reg, f.pic, f.from, f.to, f.details, f.ifAid, f.ifPlace, ...SAC.slice(6).map(([k]) => f[k] || ''), [f.ops, f.remarks].filter(Boolean).join(' ')]);
   share(`SACAA-logbook-${rng()}.csv`, [head, ...rows].map((r) => r.map(csvq).join(',')).join('\n'), 'text/csv');
 };
 $('x-easa').onclick = () => {
@@ -677,6 +678,21 @@ $('x-easa').onclick = () => {
   const rows = EXP().map((f) => { const e = easa(f), F = engineOf(f.type) === 'F';
     return [f.date, f.from, f.dep, f.to, f.arr, F ? '' : f.type, F ? '' : f.reg, e.se || '', '', e.mp || '', e.total || '', f.pic, e.ldgD || '', e.ldgN || '', e.night || '', e.ifr || '', e.offs || '', e.pic || '', e.picus || '', e.cop || '', e.dual || '', e.ins || '', F ? f.date : '', F ? f.type : '', F ? (e.fstd || '') : '', [f.details, f.ops, f.remarks].filter(Boolean).join(' ')]; });
   share(`EASA-logbook-${rng()}.csv`, [head, ...rows].map((r) => r.map(csvq).join(',')).join('\n'), 'text/csv');
+};
+
+$('x-sum').onclick = () => {
+  const a = $('x-from').value, b = $('x-to').value, ranged = !!(a || b), byType = {}, all = {};
+  const add = (t, d) => { const o = byType[t] || (byType[t] = {}); NUMK.forEach((k) => { if (d[k]) { o[k] = (o[k] || 0) + +d[k]; all[k] = (all[k] || 0) + +d[k]; } }); };
+  if (!ranged) Object.entries(BF).forEach(([t, d]) => add(t, d));
+  EXP().forEach((f) => add(f.type, f));
+  const n = (v, k) => v ? fmt(v, k) : '';
+  const types = Object.keys(byType).sort((x, y) => flightTime(byType[y]) + g(byType[y], 'fstd') - flightTime(byType[x]) - g(byType[x], 'fstd'));
+  const rows = [[`Logbook summary · ${ranged ? `${a || 'start'} to ${b || stamp()}` : 'all time, including brought forward'} · made ${stamp()}`], [],
+    ['SACAA summary by type'], ['Type', ...SAC.map((x) => x[1]), 'Flight time', 'Type total (incl. FSTD)'],
+    ...types.map((t) => [t, ...SAC.map(([k]) => n(byType[t][k], k)), n(flightTime(byType[t])), n(flightTime(byType[t]) + g(byType[t], 'fstd'))]),
+    ['TOTAL', ...SAC.map(([k]) => n(all[k], k)), n(flightTime(all)), n(flightTime(all) + g(all, 'fstd'))], [],
+    ['EASA / ICAO totals'], ...EASAL.map(([k, l]) => [l, fmt(easa(all)[k] || 0, k === 'ldgN' ? 'ldgD' : k)])];
+  share(`Logbook-summary-${rng()}.csv`, rows.map((r) => r.map(csvq).join(',')).join('\n'), 'text/csv');
 };
 $('x-backup').onclick = () => share(`logbook-backup-${stamp()}.json`, JSON.stringify({ app: 'aw-logbook', version: 1, exported: stamp(), types: TY, bf: BF, dues: DUE, flights: FL }), 'application/json');
 let PENDING = null;
