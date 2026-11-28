@@ -481,7 +481,7 @@ function buildEntry() {
   const col = { PIC: S ? ['sDP','sNP'] : ['mDP','mNP'], DUAL: S ? ['sDD','sND'] : ['mDD','mND'], PICUS: ['mDU','mNU'], COP: ['mDC','mNC'] }[ROLE] || (S ? ['sDP','sNP'] : ['mDP','mNP']);
   put(col[0], day); put(col[1], night);
   put('ldgD', num('f-ldgD')); put('ldgN', num('f-ldgN')); put('dl', num('f-dl'));
-  if (OPS) { f.ops = OPS; put({ OFFS: 'offs', 'OFFS EMS': 'offs', HEMS: 'hems', SLING: 'sling' }[OPS], tot); }
+  if (OPS) { f.ops = OPS; put({ OFFS: 'offs', 'OFFS EMS': 'offs', HEMS: 'hems', SLING: 'sling' }[OPS], tot); if (OPS === 'OFFS EMS') put('hems', tot); }
   put('ifAct', num('f-ifAct'));
   const a = $('f-ifAid').value.trim().toUpperCase(), p = $('f-ifPlace').value.trim().toUpperCase();
   if (a) f.ifAid = a; if (p) f.ifPlace = p;
