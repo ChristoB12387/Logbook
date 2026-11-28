@@ -780,7 +780,7 @@ window.SYNC = (() => {
   }
   async function getRemote(c) {
     const r = await api(c, 'GET');
-    if (r.status === 404) { const j = await r.json().catch(() => ({})); if (/Not Found/i.test(j.message || '') ) return { sha: null, data: null }; }
+    if (r.status === 404) return { sha: null, data: null }; // no file yet, or an empty repository: the first sync creates it
     if (r.status === 401) throw new Error('the access key was refused');
     if (r.status === 403) throw new Error('the access key has no access to that repository');
     if (!r.ok) throw new Error('GitHub answered ' + r.status);
@@ -828,6 +828,8 @@ window.SYNC = (() => {
           if (R.sha) body.sha = R.sha;
           const w = await api(c, 'PUT', body);
           if (w.status === 409 || w.status === 422) continue; // someone else wrote first: fetch and merge again
+          if (w.status === 404) throw new Error('the key cannot reach that repository: check its name, and that the key has logbook-data with Contents read and write');
+          if (w.status === 403) throw new Error('the key can read but not write: set Contents to Read and write');
           if (!w.ok) throw new Error('GitHub refused the update (' + w.status + ')');
         }
         dirty = false; rawSave('lb-dirty', false); last = Date.now(); rawSave('lb-synced', last);
