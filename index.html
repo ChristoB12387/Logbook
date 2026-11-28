@@ -68,6 +68,18 @@
   .sum .k { color: var(--muted); }
   .sum .v { text-align: right; font-weight: 700; }
   [hidden] { display: none !important; }
+  #print { background: #fff; color: #000; font: 9pt/1.3 Arial, Helvetica, sans-serif; padding: 0; }
+  #print h1 { font-size: 14pt; margin: 0 0 4px; color: #000; }
+  #print .ph { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 6px 0 12px; font-size: 10pt; }
+  #print .sig { border-bottom: 1px solid #000; width: 260px; justify-self: start; height: 34px; }
+  #print table { border-collapse: collapse; width: 100%; font-size: 7.5pt; }
+  #print th, #print td { border: 1px solid #888; padding: 2px 3px; text-align: right; white-space: nowrap; position: static; background: none; color: #000; }
+  #print th { background: #e8edf3; text-align: center; }
+  #print td.l, #print th.l { text-align: left; }
+  #print tr.tot td { font-weight: 700; background: #f2f2f2; }
+  #print h2 { color: #000; font-size: 11pt; margin: 14px 0 6px; }
+  @page { size: A4 landscape; margin: 10mm; }
+  @media print { body > *:not(#print) { display: none !important; } #print { display: block !important; } html, body { background: #fff; } }
   .pill { display: inline-block; font-size: .72rem; padding: 1px 8px; border-radius: 999px; background: #2b4166; margin-left: 6px; vertical-align: middle; }
   .st { display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:8px; vertical-align:-1px; }
   .s-exp { background:#ff2d2d; } .s-1m { background:#ff9999; } .s-3m { background:#ffa500; } .s-ok { background:var(--ok); }
@@ -231,6 +243,16 @@
 
   <!-- MORE -->
   <section id="v-more" hidden>
+    <div class="card">
+      <h2>Pilot details</h2>
+      <div class="note">Printed at the top of every export.</div>
+      <div class="grid" style="margin-top:10px">
+        <label class="full">Name<input id="p-name" autocapitalize="words" placeholder="Your name"></label>
+        <label>SACAA licence number<input id="p-sacaa" autocapitalize="characters"></label>
+        <label>Qatar (QCAA) licence number<input id="p-qcaa" autocapitalize="characters"></label>
+      </div>
+      <div class="msg" id="p-msg"></div>
+    </div>
     <div class="card" id="sync-card">
       <h2>Sync between devices</h2>
       <div class="note">Keeps this device and your others in step through your private GitHub repository. Works offline: changes wait here and go up the next time there's signal.</div>
@@ -244,12 +266,16 @@
     </div>
     <div class="card">
       <h2>Export</h2>
-      <div class="note">Opens in Excel or Numbers. Leave the dates empty to export everything. The backup always holds everything and can be imported again on any device.</div>
+      <div class="note">PDF opens the print page: choose Save as PDF, then sign it in Preview or Files. CSV opens in Excel or Numbers. Leave the dates empty to export everything. The backup always holds everything and can be imported again on any device.</div>
       <div class="grid" style="margin-top:10px"><label>From<input id="x-from" type="date"></label><label>To (inclusive)<input id="x-to" type="date"></label></div>
       <div class="row" style="margin-top:10px">
-        <button type="button" id="x-sacaa">SACAA logbook (CSV)</button>
-        <button type="button" id="x-easa">EASA logbook (CSV)</button>
-        <button type="button" id="x-sum">Summary (CSV)</button>
+        <div class="seg" id="x-fmt" style="min-width:200px"><button type="button" data-v="pdf" aria-pressed="true">PDF</button><button type="button" data-v="csv" aria-pressed="false">CSV</button></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button type="button" data-rep="sacaa">SACAA logbook</button>
+        <button type="button" data-rep="easa">EASA logbook</button>
+        <button type="button" data-rep="sacaaSum">SACAA summary</button>
+        <button type="button" data-rep="easaSum">EASA summary</button>
         <button type="button" class="ghost" id="x-backup">Full backup (JSON)</button>
       </div>
       <div class="msg" id="x-msg"></div>
@@ -299,6 +325,7 @@
   <div class="row" style="justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:#0b1526"><b id="v-title" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><button type="button" class="ghost small" id="v-share">Share / save</button><button type="button" class="small" id="v-close">Close</button></div>
   <div id="v-body" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;align-items:flex-start;justify-content:center"></div>
 </div>
+<div id="print" hidden></div>
 <datalist id="dl-types"></datalist><datalist id="dl-regs"></datalist><datalist id="dl-pics"></datalist><datalist id="dl-places"></datalist>
 
 <script>
@@ -668,32 +695,72 @@ const csvq = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' +
 const stamp = () => new Date().toISOString().slice(0, 10);
 const EXP = () => { const a = $('x-from').value || '0000', b = $('x-to').value || '9999'; return FL.filter((f) => f.date >= a && f.date <= b); };
 const rng = () => ($('x-from').value || $('x-to').value) ? `${$('x-from').value || 'start'}-to-${$('x-to').value || stamp()}` : stamp();
-$('x-sacaa').onclick = () => {
-  const head = ['Date','Start','Shutdown','Type','Reg','PIC','From','To','Details', 'Nav aid', 'IF place', ...SAC.slice(6).map((x) => x[1]), 'Remarks'];
-  const rows = EXP().map((f) => [f.date, f.dep, f.arr, f.type, f.reg, f.pic, f.from, f.to, f.details, f.ifAid, f.ifPlace, ...SAC.slice(6).map(([k]) => f[k] || ''), [f.ops, f.remarks].filter(Boolean).join(' ')]);
-  share(`SACAA-logbook-${rng()}.csv`, [head, ...rows].map((r) => r.map(csvq).join(',')).join('\n'), 'text/csv');
-};
-$('x-easa').onclick = () => {
-  const head = ['Date','Departure place','Start time','Arrival place','Shutdown time','Type','Registration','SP SE','SP ME','Multi-pilot','Total','PIC name','Landings day','Landings night','Night','IFR','Offshore','PIC','PICUS','Co-pilot','Dual','Instructor','FSTD date','FSTD type','FSTD time','Remarks'];
-  const rows = EXP().map((f) => { const e = easa(f), F = engineOf(f.type) === 'F';
-    return [f.date, f.from, f.dep, f.to, f.arr, F ? '' : f.type, F ? '' : f.reg, e.se || '', '', e.mp || '', e.total || '', f.pic, e.ldgD || '', e.ldgN || '', e.night || '', e.ifr || '', e.offs || '', e.pic || '', e.picus || '', e.cop || '', e.dual || '', e.ins || '', F ? f.date : '', F ? f.type : '', F ? (e.fstd || '') : '', [f.details, f.ops, f.remarks].filter(Boolean).join(' ')]; });
-  share(`EASA-logbook-${rng()}.csv`, [head, ...rows].map((r) => r.map(csvq).join(',')).join('\n'), 'text/csv');
-};
-
-$('x-sum').onclick = () => {
-  const a = $('x-from').value, b = $('x-to').value, ranged = !!(a || b), byType = {}, all = {};
+// ---------- reports ----------
+let PROF = load('lb-profile', {});
+['name','sacaa','qcaa'].forEach((k) => { const el = $('p-' + k); el.value = PROF[k] || ''; el.addEventListener('change', () => { PROF[k] = el.value.trim(); PROF.u = Date.now(); rawSave('lb-profile', PROF); if (window.SYNC) SYNC.changed(); $('p-msg').className = 'msg ok'; $('p-msg').textContent = 'Saved.'; }); });
+let XFMT = 'pdf';
+document.querySelectorAll('#x-fmt button').forEach((b) => b.onclick = () => { XFMT = b.dataset.v; segSet('x-fmt', XFMT); });
+const SUMSKIP = new Set(['ldgD','ldgN','dl','hems','offs','sling']);
+function sumBy(list, withBF) {
+  const byType = {}, all = {};
   const add = (t, d) => { const o = byType[t] || (byType[t] = {}); NUMK.forEach((k) => { if (d[k]) { o[k] = (o[k] || 0) + +d[k]; all[k] = (all[k] || 0) + +d[k]; } }); };
-  if (!ranged) Object.entries(BF).forEach(([t, d]) => add(t, d));
-  EXP().forEach((f) => add(f.type, f));
-  const n = (v, k) => v ? fmt(v, k) : '';
+  if (withBF) Object.entries(BF).forEach(([t, d]) => add(t, d));
+  list.forEach((f) => add(f.type, f));
   const types = Object.keys(byType).sort((x, y) => flightTime(byType[y]) + g(byType[y], 'fstd') - flightTime(byType[x]) - g(byType[x], 'fstd'));
-  const rows = [[`Logbook summary · ${ranged ? `${a || 'start'} to ${b || stamp()}` : 'all time, including brought forward'} · made ${stamp()}`], [],
-    ['SACAA summary by type'], ['Type', ...SAC.map((x) => x[1]), 'Flight time', 'Type total (incl. FSTD)'],
-    ...types.map((t) => [t, ...SAC.map(([k]) => n(byType[t][k], k)), n(flightTime(byType[t])), n(flightTime(byType[t]) + g(byType[t], 'fstd'))]),
-    ['TOTAL', ...SAC.map(([k]) => n(all[k], k)), n(flightTime(all)), n(flightTime(all) + g(all, 'fstd'))], [],
-    ['EASA / ICAO totals'], ...EASAL.map(([k, l]) => [l, fmt(easa(all)[k] || 0, k === 'ldgN' ? 'ldgD' : k)])];
-  share(`Logbook-summary-${rng()}.csv`, rows.map((r) => r.map(csvq).join(',')).join('\n'), 'text/csv');
-};
+  return { byType, all, types };
+}
+const EASACOLS = [['se','SP SE'],['mp','Multi-pilot'],['total','Total flight'],['ldgD','Ldg day'],['ldgN','Ldg night'],['night','Night'],['ifr','IFR'],['offs','Offshore'],['pic','PIC'],['picus','PICUS'],['cop','Co-pilot'],['dual','Dual'],['ins','Instructor'],['fstd','FSTD']];
+const ef = (v, k) => v ? fmt(v, k === 'ldgN' ? 'ldgD' : k) : '';
+function report(kind) {
+  const list = EXP(), ranged = !!($('x-from').value || $('x-to').value);
+  const period = ranged ? `${$('x-from').value || list[0]?.date || ''} to ${$('x-to').value || stamp()}` : 'All entries' + (kind.endsWith('Sum') ? ', including brought-forward totals' : '');
+  const easaKind = kind.startsWith('easa');
+  const R = { title: { sacaa: 'SACAA Pilot Logbook', easa: 'EASA / ICAO Pilot Logbook', sacaaSum: 'SACAA Logbook Summary', easaSum: 'EASA / ICAO Logbook Summary' }[kind],
+    licLabel: easaKind ? 'Qatar licence no.' : 'SACAA licence no.', lic: easaKind ? (PROF.qcaa || '') : (PROF.sacaa || ''), period, file: { sacaa: 'SACAA-logbook', easa: 'EASA-logbook', sacaaSum: 'SACAA-summary', easaSum: 'EASA-summary' }[kind], left: 1 };
+  if (kind === 'sacaa') {
+    const cols = SAC.slice(6);
+    R.head = ['Date','Start','Shutdown','Type','Reg','PIC','From','To','Details','Nav aid','IF place', ...cols.map((x) => x[1]), 'Remarks']; R.left = 11;
+    R.rows = list.map((f) => [f.date, f.dep, f.arr, f.type, f.reg, f.pic, f.from, f.to, f.details, f.ifAid, f.ifPlace, ...cols.map(([k]) => f[k] ? fmt(f[k], k) : ''), [f.ops, f.remarks].filter(Boolean).join(' ')]);
+    const t = {}; list.forEach((f) => cols.forEach(([k]) => { t[k] = (t[k] || 0) + (+f[k] || 0); }));
+    R.total = ['TOTAL', '', '', '', '', '', '', '', '', '', '', ...cols.map(([k]) => t[k] ? fmt(t[k], k) : ''), ''];
+  } else if (kind === 'easa') {
+    R.head = ['Date','Dep place','Start','Arr place','Shutdown','Type','Reg','SP SE','SP ME','Multi-pilot','Total','PIC name','Ldg day','Ldg night','Night','IFR','Offshore','PIC','PICUS','Co-pilot','Dual','Instructor','FSTD date','FSTD type','FSTD time','Remarks']; R.left = 7;
+    const t = {};
+    R.rows = list.map((f) => { const e = easa(f), F = engineOf(f.type) === 'F'; Object.entries(e).forEach(([k, v]) => { t[k] = (t[k] || 0) + v; });
+      return [f.date, f.from, f.dep, f.to, f.arr, F ? '' : f.type, F ? '' : f.reg, ef(e.se, 'se'), '', ef(e.mp, 'mp'), ef(e.total, 'total'), f.pic, ef(e.ldgD, 'ldgD'), ef(e.ldgN, 'ldgN'), ef(e.night, 'night'), ef(e.ifr, 'ifr'), ef(e.offs, 'offs'), ef(e.pic, 'pic'), ef(e.picus, 'picus'), ef(e.cop, 'cop'), ef(e.dual, 'dual'), ef(e.ins, 'ins'), F ? f.date : '', F ? f.type : '', F ? ef(e.fstd, 'fstd') : '', [f.details, f.ops, f.remarks].filter(Boolean).join(' ')]; });
+    R.total = ['TOTAL', '', '', '', '', '', '', ef(t.se, 'se'), '', ef(t.mp, 'mp'), ef(t.total, 'total'), '', ef(t.ldgD, 'ldgD'), ef(t.ldgN, 'ldgN'), ef(t.night, 'night'), ef(t.ifr, 'ifr'), ef(t.offs, 'offs'), ef(t.pic, 'pic'), ef(t.picus, 'picus'), ef(t.cop, 'cop'), ef(t.dual, 'dual'), ef(t.ins, 'ins'), '', '', ef(t.fstd, 'fstd'), ''];
+  } else if (kind === 'sacaaSum') {
+    const S = sumBy(list, !ranged), cols = SAC.filter(([k]) => !SUMSKIP.has(k));
+    R.head = ['Type', ...cols.map((x) => x[1]), 'Flight time', 'Type total (incl. FSTD)'];
+    R.rows = S.types.map((t) => [t, ...cols.map(([k]) => S.byType[t][k] ? fmt(S.byType[t][k], k) : ''), flightTime(S.byType[t]) ? fmt(flightTime(S.byType[t])) : '', fmt(flightTime(S.byType[t]) + g(S.byType[t], 'fstd'))]);
+    R.total = ['TOTAL', ...cols.map(([k]) => S.all[k] ? fmt(S.all[k], k) : ''), fmt(flightTime(S.all)), fmt(flightTime(S.all) + g(S.all, 'fstd'))];
+  } else {
+    const S = sumBy(list, !ranged);
+    R.head = ['Type', ...EASACOLS.map((x) => x[1])];
+    R.rows = S.types.map((t) => { const e = easa(S.byType[t]); return [t, ...EASACOLS.map(([k]) => ef(e[k], k))]; });
+    const e = easa(S.all); R.total = ['TOTAL', ...EASACOLS.map(([k]) => ef(e[k], k) || (k === 'total' ? '0.0' : ''))];
+  }
+  return R;
+}
+function exportReport(kind) {
+  const R = report(kind), today = stamp();
+  if (XFMT === 'csv') {
+    const top = [[R.title], ['Name', PROF.name || ''], ['Date', today], [R.licLabel, R.lic], ['Period', R.period], ['Signed', ''], []];
+    const out = [...top, R.head, ...R.rows, R.total];
+    share(`${R.file}-${rng()}.csv`, out.map((r) => r.map(csvq).join(',')).join('\n'), 'text/csv');
+    return;
+  }
+  const P = $('print');
+  P.innerHTML = `<h1>${esc(R.title)}</h1><div class="ph"><b>Name</b><span>${esc(PROF.name || '')}</span><b>Date</b><span>${esc(today)}</span><b>${esc(R.licLabel)}</b><span>${esc(R.lic)}</span><b>Period</b><span>${esc(R.period)}</span><b>Signed</b><span class="sig"></span></div>
+    <table><thead><tr>${R.head.map((h, i) => `<th class="${i < R.left ? 'l' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>${R.rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i < R.left || i === r.length - 1 && kind.length < 6 ? 'l' : ''}">${esc(c ?? '')}</td>`).join('')}</tr>`).join('')}
+    <tr class="tot">${R.total.map((c, i) => `<td class="${i < R.left ? 'l' : ''}">${esc(c)}</td>`).join('')}</tr></tbody></table>`;
+  P.hidden = false;
+  const done = () => { P.hidden = true; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  const t0 = document.title; document.title = `${R.file}-${rng()}`;
+  setTimeout(() => { window.print(); document.title = t0; setTimeout(() => { if (!matchMedia('print').matches) P.hidden = true; }, 1500); }, 50);
+}
+document.querySelectorAll('[data-rep]').forEach((b) => b.onclick = () => exportReport(b.dataset.rep));
 $('x-backup').onclick = () => share(`logbook-backup-${stamp()}.json`, JSON.stringify({ app: 'aw-logbook', version: 1, exported: stamp(), types: TY, bf: BF, dues: DUE, flights: FL }), 'application/json');
 let PENDING = null;
 $('i-file').addEventListener('change', async () => {
@@ -845,16 +912,17 @@ window.SYNC = (() => {
     return [...m.values()].filter((o) => !(tomb[o[key]] >= (o.u || 0)));
   }
   const mergeTomb = (a, b) => { const r = { ...(a || {}) }; Object.entries(b || {}).forEach(([k, v]) => { if (!(r[k] >= v)) r[k] = v; }); return r; };
-  function localState() { return { flights: FL, dues: DUE, types: TY, docs: DOCS, bf: BF, bfU: META.bfU || 0, tomb: TOMB }; }
+  function localState() { return { flights: FL, dues: DUE, types: TY, docs: DOCS, bf: BF, bfU: META.bfU || 0, prof: (typeof PROF !== 'undefined' ? PROF : load('lb-profile', {})), tomb: TOMB }; }
   function merge(L, R) {
     if (!R) return L;
     const tomb = {}; Object.keys(KEYF).forEach((k) => { tomb[k] = mergeTomb(L.tomb[k], (R.tomb || {})[k]); });
     return { flights: mergeArr(L.flights, R.flights, 'id', tomb['lb-flights']), dues: mergeArr(L.dues, R.dues, 'item', tomb['lb-dues']), types: mergeArr(L.types, R.types, 'code', tomb['lb-types']), docs: mergeArr(L.docs, R.docs, 'id', tomb['lb-docs']),
+      prof: ((R.prof || {}).u || 0) > ((L.prof || {}).u || 0) ? R.prof : L.prof,
       bf: (R.bfU || 0) > (L.bfU || 0) ? R.bf : L.bf, bfU: Math.max(L.bfU || 0, R.bfU || 0), tomb };
   }
-  const sig = (S) => JSON.stringify([S.flights.map((f) => f.id + ':' + (f.u || 0)).sort(), S.dues.map((d) => d.item + ':' + (d.u || 0)).sort(), S.types.map((t) => t.code + ':' + (t.u || 0)).sort(), (S.docs || []).map((d) => d.id + ':' + (d.u || 0)).sort(), S.bfU, S.tomb]);
+  const sig = (S) => JSON.stringify([S.flights.map((f) => f.id + ':' + (f.u || 0)).sort(), S.dues.map((d) => d.item + ':' + (d.u || 0)).sort(), S.types.map((t) => t.code + ':' + (t.u || 0)).sort(), (S.docs || []).map((d) => d.id + ':' + (d.u || 0)).sort(), S.bfU, (S.prof || {}).u || 0, S.tomb]);
   function applyLocal(S) {
-    FL = S.flights; DUE = S.dues; TY = S.types; DOCS = S.docs; BF = S.bf; META.bfU = S.bfU; TOMB = S.tomb; sortFL();
+    FL = S.flights; DUE = S.dues; TY = S.types; DOCS = S.docs; BF = S.bf; if (S.prof) { PROF = S.prof; rawSave('lb-profile', PROF); ['name','sacaa','qcaa'].forEach((k) => { const el = $('p-' + k); if (el && document.activeElement !== el) el.value = PROF[k] || ''; }); } META.bfU = S.bfU; TOMB = S.tomb; sortFL();
     save(K.f, FL, true); save(K.due, DUE, true); save(K.ty, TY, true); save(K.bf, BF, true); save('lb-docs', DOCS, true); rawSave('lb-meta', META); rawSave('lb-tomb', TOMB);
     fillLists(); headline(); showAlert();
     if (VIEW === 'book') renderBook(); if (VIEW === 'tot') renderTotals(); if (VIEW === 'cur') renderCur(); if (VIEW === 'docs') renderDocs(); if (VIEW === 'more') renderMore();
@@ -869,7 +937,7 @@ window.SYNC = (() => {
         await pushDocs(c);
         const R = await getRemote(c), L = localState(), M = merge(L, R.data);
         if (sig(M) !== sig(L)) applyLocal(M);
-        if (!R.data || sig(M) !== sig({ flights: R.data.flights || [], dues: R.data.dues || [], types: R.data.types || [], docs: R.data.docs || [], bfU: R.data.bfU || 0, tomb: R.data.tomb || {} })) {
+        if (!R.data || sig(M) !== sig({ flights: R.data.flights || [], dues: R.data.dues || [], types: R.data.types || [], docs: R.data.docs || [], prof: R.data.prof || {}, bfU: R.data.bfU || 0, tomb: R.data.tomb || {} })) {
           const body = { message: `Logbook sync ${new Date().toISOString()}`, content: b64e(JSON.stringify({ app: 'aw-logbook-sync', version: 1, updated: new Date().toISOString(), ...M })) };
           if (R.sha) body.sha = R.sha;
           const w = await api(c, 'PUT', body);
