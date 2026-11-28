@@ -386,7 +386,7 @@ function save(k, v, fromSync) {
 const DEFTYPES = [{code:'AW189',engine:'M'},{code:'AW139',engine:'M'},{code:'AW189 FFS C',engine:'F'},{code:'AW139 SIM',engine:'F'}];
 let FL = load(K.f, []), BF = load(K.bf, {}), TY = load(K.ty, DEFTYPES), DUE = load(K.due, []);
 const persist = () => save(K.f, FL);
-const sortFL = () => FL.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.id < b.id ? -1 : 1));
+const sortFL = () => FL.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.dep && b.dep && a.dep !== b.dep ? (a.dep < b.dep ? -1 : 1) : (a.id < b.id ? -1 : 1)));
 const engineOf = (t) => (TY.find((x) => x.code.toUpperCase() === String(t || '').trim().toUpperCase()) || {}).engine || null;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -800,17 +800,38 @@ $('x-backup').onclick = () => share(`logbook-backup-${stamp()}.json`, JSON.strin
 let PENDING = null;
 $('i-file').addEventListener('change', async () => {
   const file = $('i-file').files[0], m = $('i-msg'); PENDING = null; $('i-replace').disabled = $('i-merge').disabled = true;
+  $('i-merge').textContent = 'Add new flights only';
   if (!file) return;
   try {
     const d = JSON.parse(await file.text());
     if (d.app !== 'aw-logbook' || !Array.isArray(d.flights)) throw new Error('not a logbook file');
-    PENDING = d; $('i-replace').disabled = $('i-merge').disabled = false;
+    PENDING = d;
+    if (d.kind === 'times' && Array.isArray(d.times)) {
+      $('i-merge').disabled = false; $('i-merge').textContent = 'Apply times';
+      m.className = 'msg'; m.textContent = `Start and shutdown times for ${d.times.length} flights${d.flights.length ? ` and ${d.flights.length} new flight${d.flights.length > 1 ? 's' : ''}` : ''} (${d.source || 'times file'}). Nothing else is changed. Tap Apply times.`;
+      return;
+    }
+    $('i-replace').disabled = $('i-merge').disabled = false;
     const tt = d.flights.reduce((s, f) => s + flightTime(f), 0);
     m.className = 'msg'; m.textContent = `${d.flights.length} entries (${fmt(tt)} h flight), ${Object.keys(d.bf || {}).length} brought-forward types, from ${d.exported || 'unknown date'}.`;
   } catch (e) { m.className = 'msg bad'; m.textContent = 'That file could not be read: ' + e.message; }
 });
 function doImport(replace) {
   const d = PENDING, m = $('i-msg'); if (!d) return;
+  if (d.kind === 'times') {
+    let n = 0, miss = 0, add = 0;
+    d.times.forEach((t) => {
+      const f = FL.find((x) => x.id === t.id && x.date === t.date) || FL.find((x) => x.date === t.date && x.reg === t.reg && Math.abs(flightTime(x) - t.t) < 0.05 && !x._tm);
+      if (!f) { miss++; return; }
+      f._tm = 1; if (f.dep !== t.dep || f.arr !== t.arr) { f.dep = t.dep; f.arr = t.arr; n++; }
+    });
+    FL.forEach((f) => delete f._tm);
+    d.flights.forEach((f) => { if (!FL.some((x) => x.date === f.date && x.reg === f.reg && Math.abs(flightTime(x) - flightTime(f)) < 0.05 && (!x.dep || x.dep === f.dep))) { FL.push({ ...f, id: 'm' + Date.now().toString(36) + add }); add++; } });
+    sortFL();
+    if (save(K.f, FL)) { m.className = 'msg ok'; m.textContent = `Times added to ${n} flights${add ? `, ${add} new flight${add > 1 ? 's' : ''} added` : ''}${miss ? `, ${miss} not found on this device` : ''}.`; }
+    PENDING = null; $('i-merge').disabled = true; $('i-merge').textContent = 'Add new flights only'; $('i-file').value = '';
+    fillLists(); headline(); renderMore(); return;
+  }
   if (replace) { FL = d.flights.slice(); BF = d.bf || {}; if (d.types) TY = d.types; if (d.dues) DUE = d.dues; }
   else {
     const key = (f) => [f.date, f.type, f.reg, flightTime(f) + g(f, 'fstd'), f.from, f.to].join('|');
