@@ -830,8 +830,8 @@ function doImport(replace) {
     // rename sim types (and set their registration) by date range
     let rt = 0;
     (d.retype || []).forEach((r) => {
-      FL.forEach((f) => { if (f.type === r.type && (!r.from || f.date >= r.from) && (!r.to || f.date <= r.to)) { f.type = r.newType; if (r.reg) f.reg = r.reg; rt++; } });
-      if (BF[r.type] && !r.from && !r.to) { BF[r.newType] = BF[r.type]; delete BF[r.type]; bfn++; }
+      FL.forEach((f) => { if (f.type === r.type && (!r.from || f.date >= r.from) && (!r.to || f.date <= r.to)) { if (f.type !== r.newType || (r.reg && f.reg !== r.reg)) rt++; f.type = r.newType; if (r.reg) f.reg = r.reg; } });
+      if (BF[r.type] && r.type !== r.newType && !r.from && !r.to) { BF[r.newType] = BF[r.type]; delete BF[r.type]; bfn++; }
       if (!TY.some((t) => t.code === r.newType)) TY.push({ code: r.newType, engine: r.engine || engineOf(r.type) || 'F', name: '' });
     });
     if (d.retype) { const used = new Set([...FL.map((f) => f.type), ...Object.keys(BF)]); TY = TY.filter((t) => used.has(t.code) || !d.retype.some((r) => r.type === t.code)); save(K.ty, TY); }
