@@ -135,7 +135,6 @@
           <label>Total<input id="f-total" disabled></label>
           <label>Landings day<input id="f-ldgD" type="number" inputmode="numeric" placeholder="0"></label>
           <label>Landings night<input id="f-ldgN" type="number" inputmode="numeric" placeholder="0"></label>
-          <label>Deck landings (DL)<input id="f-dl" type="number" inputmode="numeric" placeholder="0"></label>
         </div>
         <h3>Operation</h3>
         <div class="seg ops" id="f-ops" role="group" aria-label="Operation">
@@ -342,7 +341,7 @@
 // ---------- columns ----------
 const NUMK = ['ldgD','ldgN','dl','hems','offs','sling','ifAct','ifFstd','insSE','insME','insFstd','fstd','sDD','sDP','sND','sNP','mDD','mDP','mDU','mDC','mND','mNP','mNU','mNC'];
 const SAC = [ // SACAA columns as in the paper logbook / Excel sheet
-  ['ldgD','Ldg day'],['ldgN','Ldg night'],['dl','DL'],['hems','HEMS'],['offs','OFFS'],['sling','Sling'],
+  ['ldgD','Ldg day'],['ldgN','Ldg night'],['hems','HEMS'],['offs','OFFS'],['sling','Sling'],
   ['ifAct','IF actual'],['ifFstd','IF FSTD'],['insSE','Instr SE'],['insME','Instr ME'],['insFstd','Instr FSTD'],['fstd','FSTD'],
   ['sDD','SE day dual'],['sDP','SE day PIC'],['sND','SE night dual'],['sNP','SE night PIC'],
   ['mDD','ME day dual'],['mDP','ME day PIC'],['mDU','ME day PICUS'],['mDC','ME day co-pilot'],
@@ -461,7 +460,7 @@ function applyBlock(src) {
 });
 $('f-night').addEventListener('input', () => { applyBlock(); preview(); });
 
-['f-day','f-night','f-ldgD','f-ldgN','f-dl','f-ifAct','f-fstd','f-ifFstd','f-insFstd'].forEach((id) => $(id).addEventListener('input', preview));
+['f-day','f-night','f-ldgD','f-ldgN','f-ifAct','f-fstd','f-ifFstd','f-insFstd'].forEach((id) => $(id).addEventListener('input', preview));
 
 function buildEntry() {
   const t = $('f-type').value.trim().toUpperCase(), e = engineOf(t);
@@ -480,7 +479,7 @@ function buildEntry() {
   const S = e === 'S';
   const col = { PIC: S ? ['sDP','sNP'] : ['mDP','mNP'], INS: S ? ['sDP','sNP'] : ['mDP','mNP'], DUAL: S ? ['sDD','sND'] : ['mDD','mND'], PICUS: ['mDU','mNU'], COP: ['mDC','mNC'] }[ROLE] || (S ? ['sDP','sNP'] : ['mDP','mNP']);
   put(col[0], day); put(col[1], night);
-  put('ldgD', num('f-ldgD')); put('ldgN', num('f-ldgN')); put('dl', num('f-dl'));
+  put('ldgD', num('f-ldgD')); put('ldgN', num('f-ldgN')); if (EDIT) { const o = FL.find((x) => x.id === EDIT); if (o && o.dl) f.dl = o.dl; }
   if (OPS) { f.ops = OPS; put({ OFFS: 'offs', 'OFFS EMS': 'offs', HEMS: 'hems', SLING: 'sling' }[OPS], tot); if (OPS === 'OFFS EMS') put('hems', tot); }
   put('ifAct', num('f-ifAct'));
   const a = $('f-ifAid').value.trim().toUpperCase(), p = $('f-ifPlace').value.trim().toUpperCase();
@@ -497,7 +496,7 @@ function preview() {
 }
 function clearForm(keepDate) {
   EDIT = null; $('f-title').textContent = 'New flight'; $('f-del').hidden = true; $('f-save').textContent = 'Save flight';
-  ['f-type','f-reg','f-pic','f-from','f-to','f-details','f-day','f-night','f-ldgD','f-ldgN','f-dl','f-ifAct','f-ifAid','f-ifPlace','f-fstd','f-ifFstd','f-insFstd','f-ifAid2','f-ifPlace2','f-dep','f-arr','f-remarks'].forEach((id) => $(id).value = '');
+  ['f-type','f-reg','f-pic','f-from','f-to','f-details','f-day','f-night','f-ldgD','f-ldgN','f-ifAct','f-ifAid','f-ifPlace','f-fstd','f-ifFstd','f-insFstd','f-ifAid2','f-ifPlace2','f-dep','f-arr','f-remarks'].forEach((id) => $(id).value = '');
   $('f-day').disabled = false; $('f-block').textContent = '';
   OPS = ''; segSet('f-ops', ''); ROLE = 'PIC';
   if (!keepDate) $('f-date').value = new Date().toISOString().slice(0, 10);
@@ -516,7 +515,7 @@ function fillForm(f, asCopy) {
   if (!asCopy) {
     const day = g(f,'sDD','sDP','mDD','mDP','mDU','mDC'), night = g(f,'sND','sNP','mND','mNP','mNU','mNC');
     if (day) $('f-day').value = r1(day); if (night) $('f-night').value = r1(night);
-    ['ldgD','ldgN','dl','ifAct','fstd','ifFstd','insFstd'].forEach((k) => { if (f[k]) $('f-' + k).value = f[k]; });
+    ['ldgD','ldgN','ifAct','fstd','ifFstd','insFstd'].forEach((k) => { if (f[k]) $('f-' + k).value = f[k]; });
     if (e === 'F') { $('f-ifAid2').value = f.ifAid || ''; $('f-ifPlace2').value = f.ifPlace || ''; } else { $('f-ifAid').value = f.ifAid || ''; $('f-ifPlace').value = f.ifPlace || ''; }
     $('f-dep').value = f.dep || ''; $('f-arr').value = f.arr || ''; if (f.dep && f.arr) applyBlock();
     EDIT = f.id; $('f-title').textContent = 'Edit flight'; $('f-del').hidden = false; $('f-save').textContent = 'Save changes';
@@ -747,7 +746,7 @@ function report(kind) {
   const R = { title: { sacaa: 'SACAA Pilot Logbook', easa: 'EASA / ICAO Pilot Logbook', sacaaSum: 'SACAA Logbook Summary', easaSum: 'EASA / ICAO Logbook Summary' }[kind],
     licLabel: easaKind ? 'Qatar licence no.' : 'SACAA licence no.', lic: easaKind ? (PROF.qcaa || '') : (PROF.sacaa || ''), period, file: { sacaa: 'SACAA-logbook', easa: 'EASA-logbook', sacaaSum: 'SACAA-summary', easaSum: 'EASA-summary' }[kind], left: 1 };
   if (kind === 'sacaa') {
-    const cols = SAC.slice(6);
+    const cols = SAC.slice(5);
     R.head = ['Date','Start','Shutdown','Type','Reg','PIC','From','To','Details','Nav aid','IF place', ...cols.map((x) => x[1]), 'Remarks']; R.left = 11;
     R.rows = list.map((f) => [f.date, f.dep, f.arr, f.type, f.reg, f.pic, f.from, f.to, f.details, f.ifAid, f.ifPlace, ...cols.map(([k]) => f[k] ? fmt(f[k], k) : ''), [f.ops, f.remarks].filter(Boolean).join(' ')]);
     const t = {}; list.forEach((f) => cols.forEach(([k]) => { t[k] = (t[k] || 0) + (+f[k] || 0); }));
