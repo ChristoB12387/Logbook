@@ -76,11 +76,12 @@
   #print th, #print td { border: 1px solid #888; padding: 2px 2px; text-align: right; white-space: nowrap; overflow: hidden; position: static; background: none; color: #000; }
   #print th { background: #e8edf3; text-align: center; white-space: normal; overflow-wrap: anywhere; vertical-align: bottom; font-size: 6.5pt; }
   #print td.l { white-space: normal; overflow-wrap: anywhere; }
-  #print thead { display: table-header-group; } #print tfoot { display: table-footer-group; }
-  #print tfoot td { border: 0; height: 12mm; }
-  #print .pf { position: fixed; right: 0; bottom: 0; font-size: 8.5pt; display: flex; gap: 18px; align-items: flex-end; }
-  #print .pf span { display: inline-block; border-bottom: 1px solid #000; width: 55mm; height: 9mm; }
-  #print .pf span.d { width: 30mm; }
+  #print thead { display: table-header-group; }
+  #print .pg { break-after: page; page-break-after: always; } #print .pg:last-child { break-after: auto; page-break-after: auto; }
+  #print .pg tr { break-inside: avoid; page-break-inside: avoid; }
+  #print .pfoot { font-size: 8.5pt; display: flex; gap: 12px; justify-content: flex-end; align-items: flex-end; margin-top: 3mm; }
+  #print .pfoot span { display: inline-block; border-bottom: 1px solid #000; width: 55mm; height: 7mm; }
+  #print .pfoot span.d { width: 30mm; }
   #print td.l, #print th.l { text-align: left; }
   #print tr.tot td { font-weight: 700; background: #f2f2f2; }
   #print h2 { color: #000; font-size: 11pt; margin: 14px 0 6px; }
@@ -728,7 +729,8 @@ function report(kind) {
     R.head = ['Date','Start','Shutdown','Type','Reg','PIC','From','To','Details','Nav aid','IF place', ...cols.map((x) => x[1]), 'Remarks']; R.left = 11;
     R.rows = list.map((f) => [f.date, f.dep, f.arr, f.type, f.reg, f.pic, f.from, f.to, f.details, f.ifAid, f.ifPlace, ...cols.map(([k]) => f[k] ? fmt(f[k], k) : ''), [f.ops, f.remarks].filter(Boolean).join(' ')]);
     const t = {}; list.forEach((f) => cols.forEach(([k]) => { t[k] = (t[k] || 0) + (+f[k] || 0); }));
-    R.total = ['TOTAL', '', '', '', '', '', '', '', '', '', '', ...cols.map(([k]) => t[k] ? fmt(t[k], k) : ''), ''];
+    R.keys = [...Array(11).fill(null), ...cols.map(([k]) => k), null];
+    R.vals = list.map((f) => R.keys.map((k) => k ? (+f[k] || 0) : 0)); R.fmtc = (v, k) => v ? fmt(v, k) : '';
     R.book = true; R.w = { Date: 2.2, Start: 1.3, Shutdown: 1.3, Type: 2, Reg: 1.8, PIC: 1.8, From: 1.5, To: 1.5, Details: 3.5, Remarks: 2.5, 'Nav aid': 1.3, 'IF place': 1.3 };
   } else if (kind === 'easa') {
     R.head = ['Date','Dep place','Start','Arr place','Shutdown','Type','Reg','SP SE','SP ME','Multi-pilot','Total','PIC name','Ldg day','Ldg night','Night','IFR','Offshore','PIC','PICUS','Co-pilot','Dual','Instructor','FSTD date','FSTD type','FSTD time','Remarks']; R.left = 7;
@@ -736,7 +738,8 @@ function report(kind) {
     R.rows = list.map((f) => { const e = easa(f), F = engineOf(f.type) === 'F'; Object.entries(e).forEach(([k, v]) => { t[k] = (t[k] || 0) + v; });
       return [f.date, f.from, f.dep, f.to, f.arr, F ? '' : f.type, F ? '' : f.reg, ef(e.se, 'se'), '', ef(e.mp, 'mp'), ef(e.total, 'total'), f.pic, ef(e.ldgD, 'ldgD'), ef(e.ldgN, 'ldgN'), ef(e.night, 'night'), ef(e.ifr, 'ifr'), ef(e.offs, 'offs'), ef(e.pic, 'pic'), ef(e.picus, 'picus'), ef(e.cop, 'cop'), ef(e.dual, 'dual'), ef(e.ins, 'ins'), F ? f.date : '', F ? f.type : '', F ? ef(e.fstd, 'fstd') : '', [f.details, f.ops, f.remarks].filter(Boolean).join(' ')]; });
     R.book = true; R.w = { Date: 2.2, 'Dep place': 1.5, Start: 1.3, 'Arr place': 1.5, Shutdown: 1.3, Type: 2, Reg: 1.8, 'PIC name': 1.8, 'FSTD date': 2.2, 'FSTD type': 2, Remarks: 3.5 };
-    R.total = ['TOTAL', '', '', '', '', '', '', ef(t.se, 'se'), '', ef(t.mp, 'mp'), ef(t.total, 'total'), '', ef(t.ldgD, 'ldgD'), ef(t.ldgN, 'ldgN'), ef(t.night, 'night'), ef(t.ifr, 'ifr'), ef(t.offs, 'offs'), ef(t.pic, 'pic'), ef(t.picus, 'picus'), ef(t.cop, 'cop'), ef(t.dual, 'dual'), ef(t.ins, 'ins'), '', '', ef(t.fstd, 'fstd'), ''];
+    R.keys = [null, null, null, null, null, null, null, 'se', null, 'mp', 'total', null, 'ldgD', 'ldgN', 'night', 'ifr', 'offs', 'pic', 'picus', 'cop', 'dual', 'ins', null, null, 'fstd', null];
+    R.vals = list.map((f) => { const e = easa(f); return R.keys.map((k) => k ? (+e[k] || 0) : 0); }); R.fmtc = ef;
   } else if (kind === 'sacaaSum') {
     const S = sumBy(list, !ranged), cols = SAC.filter(([k]) => !SUMSKIP.has(k));
     R.head = ['Type', ...cols.map((x) => x[1]), 'Flight time', 'Type total (incl. FSTD)']; R.w = { Type: 2.4 };
@@ -754,16 +757,38 @@ function exportReport(kind) {
   const R = report(kind), today = stamp();
   if (XFMT === 'csv') {
     const top = [[R.title], ['Name', PROF.name || ''], ['Date', today], [R.licLabel, R.lic], ['Period', R.period], ['Signed', ''], []];
-    const out = [...top, R.head, ...R.rows, R.total];
+    const out = [...top, R.head, ...R.rows, ...(R.book ? [] : [R.total])];
     share(`${R.file}-${rng()}.csv`, out.map((r) => r.map(csvq).join(',')).join('\n'), 'text/csv');
     return;
   }
   const P = $('print');
-  P.innerHTML = `<h1>${esc(R.title)}</h1><div class="ph"><b>Name</b><span>${esc(PROF.name || '')}</span><b>Date</b><span>${esc(today)}</span><b>${esc(R.licLabel)}</b><span>${esc(R.lic)}</span><b>Period</b><span>${esc(R.period)}</span><b>Signed</b><span class="sig"></span></div>
-    <table><colgroup>${R.head.map((h) => `<col style="width:${(R.w && R.w[h]) || 1}fr">`).join('')}</colgroup><thead><tr>${R.head.map((h, i) => `<th class="${i < R.left ? 'l' : ''}">${esc(h)}</th>`).join('')}</tr></thead>${R.book ? `<tfoot><tr><td colspan="${R.head.length}"></td></tr></tfoot>` : ''}<tbody>${R.rows.map((r) => `<tr>${r.map((c, i) => `<td class="${i < R.left || i === r.length - 1 && kind.length < 6 ? 'l' : ''}">${esc(c ?? '')}</td>`).join('')}</tr>`).join('')}
-    <tr class="tot">${R.total.map((c, i) => `<td class="${i < R.left ? 'l' : ''}">${esc(c)}</td>`).join('')}</tr></tbody></table>` + (R.book ? '<div class="pf">Signature <span></span> Date <span class="d"></span></div>' : '');
-  // turn relative widths into percentages
-  { const ws = R.head.map((h) => (R.w && R.w[h]) || 1), tot = ws.reduce((a, b) => a + b, 0); P.querySelectorAll('col').forEach((c, i) => { c.style.width = (ws[i] / tot * 100).toFixed(2) + '%'; }); }
+  const headHTML = `<h1>${esc(R.title)}</h1><div class="ph"><b>Name</b><span>${esc(PROF.name || '')}</span><b>Date</b><span>${esc(today)}</span><b>${esc(R.licLabel)}</b><span>${esc(R.lic)}</span><b>Period</b><span>${esc(R.period)}</span><b>Signed</b><span class="sig"></span></div>`;
+  const cg = `<colgroup>${R.head.map(() => '<col>').join('')}</colgroup><thead><tr>${R.head.map((h, i) => `<th class="${i < R.left ? 'l' : ''}">${esc(h)}</th>`).join('')}</tr></thead>`;
+  const tr = (r) => `<tr>${r.map((c, i) => `<td class="${i < R.left || i === r.length - 1 && kind.length < 6 ? 'l' : ''}">${esc(c ?? '')}</td>`).join('')}</tr>`;
+  const totTr = (row) => `<tr class="tot">${row.map((c, i) => `<td class="${i < R.left ? 'l' : ''}">${esc(c)}</td>`).join('')}</tr>`;
+  const setW = () => { const ws = R.head.map((h) => (R.w && R.w[h]) || 1), tot = ws.reduce((a, b) => a + b, 0); P.querySelectorAll('table').forEach((tb) => tb.querySelectorAll('col').forEach((c, i) => { c.style.width = (ws[i] / tot * 100).toFixed(2) + '%'; })); };
+  const pfoot = '<div class="pfoot">Signature <span></span> Date <span class="d"></span></div>';
+  if (!R.book) {
+    P.innerHTML = headHTML + `<table>${cg}<tbody>${R.rows.map(tr).join('')}${totTr(R.total)}</tbody></table>`;
+    setW();
+  } else {
+    // page total for a set of row indexes
+    const pageTot = (ix) => R.head.map((h, c) => c === 0 ? 'Page total' : R.keys[c] ? R.fmtc(ix.reduce((a, i) => a + R.vals[i][c], 0), R.keys[c]) : '');
+    // measure on an A4-landscape-wide sheet (277 x 190 mm printable)
+    const MM = 96 / 25.4, PW = 277 * MM, PH = 186 * MM;
+    P.style.cssText = `position:absolute;left:-10000px;top:0;width:${PW}px`; P.hidden = false;
+    P.innerHTML = `<div id="m-head">${headHTML}</div><table id="m-tab">${cg}<tbody>${R.rows.map(tr).join('')}${totTr(pageTot([]))}</tbody></table>${pfoot}`;
+    setW();
+    const hHead = $('m-head').getBoundingClientRect().height, tb = $('m-tab');
+    const hThead = tb.tHead.getBoundingClientRect().height, trs = [...tb.tBodies[0].rows].map((x) => x.getBoundingClientRect().height);
+    const hTot = trs.pop() + 2, hFoot = P.querySelector('.pfoot').getBoundingClientRect().height + 6;
+    const pages = []; let cur = [], room = PH - hHead - hThead - hTot - hFoot;
+    trs.forEach((h, i) => { if (cur.length && h > room) { pages.push(cur); cur = []; room = PH - hThead - hTot - hFoot; } cur.push(i); room -= h; });
+    if (cur.length || !pages.length) pages.push(cur);
+    P.style.cssText = '';
+    P.innerHTML = pages.map((ix, n) => `<section class="pg">${n === 0 ? headHTML : ''}<table>${cg}<tbody>${ix.map((i) => tr(R.rows[i])).join('')}${totTr(pageTot(ix))}</tbody></table>${pfoot}</section>`).join('');
+    setW();
+  }
   P.hidden = false;
   const done = () => { P.hidden = true; window.removeEventListener('afterprint', done); };
   window.addEventListener('afterprint', done);
