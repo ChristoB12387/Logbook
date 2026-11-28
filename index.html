@@ -828,10 +828,18 @@ function doImport(replace) {
     FL.forEach((f) => delete f._tm);
     let bfn = 0;
     Object.entries(d.bfSet || {}).forEach(([ty, kv]) => { if (kv === null) { if (BF[ty]) { delete BF[ty]; bfn++; } return; } BF[ty] = BF[ty] || {}; Object.entries(kv).forEach(([k, v]) => { if (BF[ty][k] !== v) { if (v) BF[ty][k] = v; else delete BF[ty][k]; bfn++; } }); });
+    // rename sim types (and set their registration) by date range
+    let rt = 0;
+    (d.retype || []).forEach((r) => {
+      FL.forEach((f) => { if (f.type === r.type && (!r.from || f.date >= r.from) && (!r.to || f.date <= r.to)) { f.type = r.newType; if (r.reg) f.reg = r.reg; rt++; } });
+      if (BF[r.type] && !r.from && !r.to) { BF[r.newType] = BF[r.type]; delete BF[r.type]; bfn++; }
+      if (!TY.some((t) => t.code === r.newType)) TY.push({ code: r.newType, engine: r.engine || engineOf(r.type) || 'F', name: '' });
+    });
+    if (d.retype) { const used = new Set([...FL.map((f) => f.type), ...Object.keys(BF)]); TY = TY.filter((t) => used.has(t.code) || !d.retype.some((r) => r.type === t.code)); save(K.ty, TY); }
     if (bfn) save(K.bf, BF);
     d.flights.forEach((f) => { if (!FL.some((x) => x.date === f.date && x.reg === f.reg && Math.abs(flightTime(x) - flightTime(f)) < 0.05 && (!x.dep || x.dep === f.dep))) { FL.push({ ...f, id: 'm' + Date.now().toString(36) + add }); add++; } });
     sortFL();
-    if (save(K.f, FL)) { m.className = 'msg ok'; m.textContent = `Times added to ${n} flights${add ? `, ${add} new flight${add > 1 ? 's' : ''} added` : ''}${bfn ? `, brought-forward totals corrected` : ''}${miss ? `, ${miss} not found on this device` : ''}.`; }
+    if (save(K.f, FL)) { m.className = 'msg ok'; m.textContent = `Times added to ${n} flights${add ? `, ${add} new flight${add > 1 ? 's' : ''} added` : ''}${bfn ? `, brought-forward totals corrected` : ''}${rt ? `, ${rt} simulator entries renamed` : ''}${miss ? `, ${miss} not found on this device` : ''}.`; }
     PENDING = null; $('i-merge').disabled = true; $('i-merge').textContent = 'Add new flights only'; $('i-file').value = '';
     fillLists(); headline(); renderMore(); return;
   }
