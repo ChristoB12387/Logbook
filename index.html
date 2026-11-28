@@ -523,6 +523,15 @@ function fillForm(f, asCopy) {
   }
   preview();
 }
+// start the next entry from the previous one: same aircraft, function, PIC name and operation; From = where you landed
+function prefillNext(last, date) {
+  if (!last) return false;
+  fillForm(last, true);
+  $('f-date').value = date || new Date().toISOString().slice(0, 10);
+  if (engineOf(last.type) !== 'F' && last.to) { $('f-from').value = last.to; $('f-to').value = last.from || last.to; }
+  preview(); return true;
+}
+const lastFlown = () => FL.slice().reverse().find((f) => engineOf(f.type) !== 'F') || FL[FL.length - 1];
 $('f-clear').onclick = () => { clearForm(); $('f-msg').textContent = ''; };
 $('f-copy').onclick = () => { const last = FL[FL.length - 1]; if (last) { fillForm(last, true); $('f-msg').className = 'msg'; $('f-msg').textContent = 'Copied type, registration, PIC and places from your last flight. Enter today\'s times.'; } };
 $('f-save').onclick = () => {
@@ -538,8 +547,8 @@ $('f-save').onclick = () => {
   else { f.id = 'n' + Date.now().toString(36); FL.push(f); }
   sortFL();
   if (!persist()) return;
-  const was = EDIT; clearForm(true);
-  m.className = 'msg ok'; m.textContent = was ? 'Changes saved.' : `Saved: ${f.date} ${f.type} ${f.reg || ''} — ${e === 'F' ? fmt(f.fstd) + ' h FSTD' : fmt(flightTime(f)) + ' h'}.`;
+  const was = EDIT; if (was) clearForm(true); else prefillNext(f, f.date);
+  m.className = 'msg ok'; m.textContent = was ? 'Changes saved.' : `Saved: ${f.date} ${f.type} ${f.reg || ''} — ${e === 'F' ? fmt(f.fstd) + ' h FSTD' : fmt(flightTime(f)) + ' h'}. The next entry is filled in from this one; just add the times.`;
   fillLists(); headline();
 };
 let delArm = 0;
@@ -1090,7 +1099,7 @@ $('sy-now').onclick = async () => { const m = $('sy-msg'); m.className = 'msg'; 
 let offArm = 0;
 $('sy-off').onclick = () => { if (Date.now() - offArm > 4000) { offArm = Date.now(); $('sy-msg').className = 'msg warn'; $('sy-msg').textContent = 'Tap Disconnect again to stop syncing on this device and forget the key. Your flights stay here.'; return; } try { localStorage.removeItem('lb-sync'); } catch (e) {} renderSync(); SYNC.badge(); $('sy-msg').className = 'msg ok'; $('sy-msg').textContent = 'Disconnected.'; };
 
-clearForm(); fillLists(); headline(); showAlert(); SYNC.badge(); SYNC.run();
+clearForm(); prefillNext(lastFlown()); fillLists(); headline(); showAlert(); SYNC.badge(); SYNC.run();
 if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
 }
 </script>
