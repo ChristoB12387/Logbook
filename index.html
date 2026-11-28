@@ -827,7 +827,7 @@ function doImport(replace) {
     });
     FL.forEach((f) => delete f._tm);
     let bfn = 0;
-    Object.entries(d.bfSet || {}).forEach(([ty, kv]) => { BF[ty] = BF[ty] || {}; Object.entries(kv).forEach(([k, v]) => { if (BF[ty][k] !== v) { if (v) BF[ty][k] = v; else delete BF[ty][k]; bfn++; } }); });
+    Object.entries(d.bfSet || {}).forEach(([ty, kv]) => { if (kv === null) { if (BF[ty]) { delete BF[ty]; bfn++; } return; } BF[ty] = BF[ty] || {}; Object.entries(kv).forEach(([k, v]) => { if (BF[ty][k] !== v) { if (v) BF[ty][k] = v; else delete BF[ty][k]; bfn++; } }); });
     if (bfn) save(K.bf, BF);
     d.flights.forEach((f) => { if (!FL.some((x) => x.date === f.date && x.reg === f.reg && Math.abs(flightTime(x) - flightTime(f)) < 0.05 && (!x.dep || x.dep === f.dep))) { FL.push({ ...f, id: 'm' + Date.now().toString(36) + add }); add++; } });
     sortFL();
