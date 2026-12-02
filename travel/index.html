@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f3a2d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Travel Dates">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Travel Dates</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a pilot's travel record, plain and exact, like a passport control log.
+   IDEA: the passport itself: deep green cover, gold foil, stamped day grid inside.
+   PICTURE: the status card (where you are, days out this tax year) and the year's stamped calendar.
+   COLOUR and TYPE: passport green, gold foil accent, white page; Barlow Condensed figures, Barlow text.
+   LAYOUT: green cover band with status + quick log; then 183/60 test, calendar, years, trips. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1512);--ink:light-dark(#14201b,#e9efe9);--mut:light-dark(#5d6b64,#97a79f);
+--line:light-dark(#e2e7e3,#22302a);--card:light-dark(#f5f7f5,#111d19);
+--cov:#0f3a2d;--cov2:#164a3a;--gold:#d2ad55;--ok:light-dark(#1d7a4a,#5fcf8f);--bad:light-dark(#b3261e,#ff8a80);--warn:light-dark(#9a6a00,#f0c060)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(4vw,14px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05}
+h1{font-size:clamp(30px,4.5vw,46px);margin:0 0 4px;text-wrap:balance}
+h2{font-size:26px;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 16px}
+.cover{background:linear-gradient(160deg,var(--cov),var(--cov2));color:#f1efe4;padding-top:calc(clamp(20px,3.5vw,48px) + env(safe-area-inset-top))}
+main{padding-bottom:env(safe-area-inset-bottom)}
+.set input{background:var(--bg)}
+.syncb{font-size:13px;color:#c9d3c9;margin-top:6px}
+.cover .sub{color:#c9d3c9}.cover h1 span{color:var(--gold)}
+.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px;margin-top:16px}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+.panel{background:rgba(255,255,255,.06);border:1px solid rgba(210,173,85,.35);border-radius:14px;padding:18px}
+.where{font-size:15px;color:#c9d3c9}.where b{color:#fff;font-size:20px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+@media(max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat .num{font-size:clamp(34px,6vw,52px);color:#fff}.stat .num.g{color:var(--gold)}
+.stat small{display:block;font-size:13px;color:#c9d3c9;line-height:1.3}
+.stat em{font-style:normal;font-size:13px;color:#9fb3a7}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap}
+.b-ok{background:#1d7a4a;color:#fff}.b-warn{background:#e1b54a;color:#2a1d00}.b-bad{background:#b3261e;color:#fff}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
+.cover label{color:#e8e3cc}
+input{font:inherit;font-size:16px;width:100%;height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.cover input{background:#fff;color:#14201b;border-color:transparent}
+input:focus-visible,button:focus-visible,.trip:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font:inherit;font-size:14px;min-height:36px;padding:0 12px;border-radius:99px;border:1px solid rgba(210,173,85,.5);background:transparent;color:#f1efe4;cursor:pointer}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.chip.new{border-style:dashed;color:var(--gold)}
+.newp{margin-top:10px}
+.chip.on{background:var(--gold);color:#1d1600;border-color:var(--gold)}
+.btn{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:10px;border:0;cursor:pointer;background:var(--gold);color:#1d1600}
+.btn.ghost{background:transparent;color:inherit;border:1px solid currentColor}
+.btn.red{background:#b3261e;color:#fff}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.hint{font-size:14px;color:#d6dccf;margin-top:10px;min-height:1.5em}
+.msg{font-size:14px;margin-top:6px;color:var(--gold)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card .num{font-size:40px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+.kv:last-child{border:0}.kv b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.yrs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin:8px 0 12px}
+.yrs button{flex:none;font:inherit;font-size:14px;min-height:38px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.yrs button.on{background:var(--cov);color:#fff;border-color:var(--cov)}
+.cal{display:grid;grid-template-columns:44px repeat(31,minmax(0,1fr));gap:2px;font-size:12px}
+.cal .m{font-weight:600;color:var(--mut);align-self:center}
+.cal i{display:block;aspect-ratio:1;border-radius:3px;background:var(--line);position:relative}
+.cal i.t{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 2px,transparent 2px 5px)}
+.cal i.p{opacity:.45}.cal i.td{outline:2px solid var(--ink);outline-offset:1px}
+.cal i.x{background:transparent}
+.legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:12px;font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.legend i{width:14px;height:14px;border-radius:3px;display:inline-block}
+.dayinfo{font-size:14px;color:var(--mut);margin-top:8px;min-height:1.5em}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:13px;color:var(--mut);font-weight:600;vertical-align:bottom;white-space:normal}
+th:first-child,td:first-child{text-align:left}
+tr.cur td{background:color-mix(in srgb,var(--gold) 14%,transparent)}
+.trips{display:grid;gap:6px}
+.trip{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;text-align:left;font:inherit;color:inherit;width:100%}
+.trip i{width:14px;height:36px;border-radius:4px}
+.trip b{display:block}.trip small{color:var(--mut);font-size:14px}
+.trip .d{font-family:"Barlow Condensed";font-size:24px;font-weight:700;text-align:right;line-height:1}
+.trip .d small{display:block;font-family:Barlow;font-size:12px;font-weight:400}
+.note{font-size:14px;color:var(--mut)}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+@media (prefers-reduced-motion:no-preference){.stat .num{transition:color .3s}}
+</style></head><body>
+<header class="band cover"><div class="wrap">
+  <h1>Travel <span>Dates</span></h1>
+  <p class="sub" id="ty-label">Tax year runs 1 March to end February. Days you fly in or out of SA count as days in SA, not as full days outside.</p>
+  <div class="top">
+    <div class="panel">
+      <div class="where" id="where">Loading your trips…</div>
+      <div class="stats" id="stats"></div>
+      <div class="hint" id="yr-note"></div>
+      <div class="syncb" id="sync-badge"></div>
+    </div>
+    <form class="panel" id="f" autocomplete="off">
+      <h2 id="f-title" style="color:#fff">Log a travel day</h2>
+      <div class="row2">
+        <div><label for="f-d">Date you travel</label><input type="date" id="f-d" required></div>
+        <div><label for="f-to">Going to</label><input id="f-to" list="places" placeholder="e.g. ANGOLA" required></div>
+      </div>
+      <datalist id="places"></datalist>
+      <div class="chips" id="chips"></div>
+      <div class="newp" id="newp" hidden>
+        <label for="np-in">New destination</label>
+        <div class="row2" style="grid-template-columns:minmax(0,1fr) auto"><input id="np-in" placeholder="e.g. NIGERIA"><button class="btn" type="button" id="np-add">Add</button></div>
+      </div>
+      <div class="hint" id="f-hint"></div>
+      <div class="acts">
+        <button class="btn" id="f-save" type="submit">Save</button>
+        <button class="btn ghost" id="f-cancel" type="button" hidden>Cancel</button>
+        <button class="btn red" id="f-del" type="button" hidden>Delete</button>
+      </div>
+      <div class="msg" id="f-msg" role="status"></div>
+    </form>
+  </div>
+</div></header>
+
+<main>
+<section class="band"><div class="wrap grid2">
+  <div class="card" id="test"><h2>183 / 60-day test</h2><p class="note">Loading…</p></div>
+  <div class="card" id="pp"><h2>Days in SA, last 6 tax years</h2><p class="note">Loading…</p></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Year calendar</h2>
+  <p class="sub">Each square is one day. Striped squares are travel days in SA. Faded squares are planned trips. Tap a day to see it.</p>
+  <div class="yrs" id="yrs"></div>
+  <div class="acts" style="margin:0 0 12px"><button class="btn" type="button" id="dl-cal">Download calendar CSV</button><span class="msg" id="dl-msg" role="status" style="margin:0;color:var(--mut)"></span></div>
+  <div class="scroll"><div class="cal" id="cal" style="min-width:560px"></div></div>
+  <div class="dayinfo" id="dayinfo"></div>
+  <div class="legend" id="legend"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Every tax year</h2>
+  <p class="sub">The same columns as your spreadsheet summary. "Full days out" is what counts for the 183-day exemption.</p>
+  <div class="acts" style="margin:0 0 12px"><button class="btn" type="button" id="dl-yrs">Download all years in one CSV</button><span class="msg" id="dl-msg2" role="status" style="margin:0;color:var(--mut)"></span></div>
+  <div class="scroll"><table id="years"></table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:end;gap:10px;flex-wrap:wrap">
+    <div><h2>Trips</h2><p class="sub" style="margin:0">Newest first. Tap a trip to change its travel date or place, or delete it.</p></div>
+    <button class="btn ghost" id="csv" type="button">Copy all as CSV</button>
+  </div>
+  <div class="msg" id="csv-msg" role="status"></div>
+  <div class="trips" id="trips" style="margin-top:12px"></div>
+  <details style="margin-top:18px"><summary>How the days are counted</summary>
+  <p class="note">You log the date you travel and where you go. Leaving SA: that date is still an SA day (a travel day), and the new country starts the next day. Arriving in SA: that date is an SA travel day. Moving between two places abroad: the new place starts on the travel date. Full days out = days not in SA. Days in SA = travel days + tax days in SA. The 183/60 test checks every 12-month window that starts or ends in the tax year for more than 183 full days out, with more than 60 of them in one unbroken stretch. The exempt amount is capped at R1.25 million of foreign employment income a year. Not tax advice: check your return with your tax practitioner.</p></details>
+</div></section>
+
+<section class="band set" style="padding-top:0" id="settings"><div class="wrap grid2">
+  <div class="card"><h2>Sync between devices</h2>
+    <p class="note">Keeps your trips in a file called travel-dates.json in your private GitHub repository, so your phone and other devices match. Use the same access key as the logbook app.</p>
+    <label for="sy-repo">Private repository</label><input id="sy-repo" placeholder="ChristoB12387/logbook-data" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label for="sy-token">Access key</label><input id="sy-token" type="password" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+    <div class="acts"><button class="btn" type="button" id="sy-save">Save and sync</button><button class="btn ghost" type="button" id="sy-now" hidden>Sync now</button><button class="btn ghost" type="button" id="sy-off" hidden>Disconnect</button></div>
+    <div class="msg" id="sy-msg" role="status" style="color:var(--mut)"></div>
+  </div>
+  <div class="card"><h2>Import and backup</h2>
+    <p class="note">Import adds trips from a Travel Dates file (.json) and keeps any you already have. Backup saves every trip to one file.</p>
+    <label for="imp">Import a file</label><input type="file" id="imp" accept=".json,application/json" style="height:auto;padding:10px">
+    <div class="acts"><button class="btn ghost" type="button" id="bak">Save a backup</button></div>
+    <div class="msg" id="imp-msg" role="status" style="color:var(--mut)"></div>
+    <p class="note" style="margin-top:14px">Your trips are stored on this phone. They only leave it when you sync to your own private repository.</p>
+  </div>
+</div></section>
+</main>
+
+<script>
+{
+const DAY=864e5, $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ds=s=>{const[y,m,d]=s.split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/DAY)};
+const sd=n=>new Date(n*DAY).toISOString().slice(0,10);
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const nice=n=>{const t=new Date(n*DAY);return t.getUTCDate()+' '+MON[t.getUTCMonth()]+' '+t.getUTCFullYear()};
+const short=n=>{const t=new Date(n*DAY);return t.getUTCDate()+' '+MON[t.getUTCMonth()]};
+const ty=n=>{const t=new Date(n*DAY);return t.getUTCMonth()>=2?t.getUTCFullYear():t.getUTCFullYear()-1};
+const tyS=y=>ds(y+'-03-01'), tyE=y=>ds((y+1)+'-03-01')-1;
+const plusYear=n=>{const t=new Date(n*DAY);t.setUTCFullYear(t.getUTCFullYear()+1);return Math.round(t/DAY)-1};
+const now=new Date(), TODAY=ds(now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0'));
+const COL={RSA:'#2f8f5b',ANGOLA:'#c8402f',QATAR:'#7a2848',USA:'#2d5fb8',UK:'#6a4bb0',FERRY:'#0f8a9a'};
+const PAL=['#b36b12','#5b7c1d','#8a5a44','#3f6f8f','#9b3d8f','#4d6b62','#a05a2c','#55608f'];
+const col=c=>COL[c]||PAL[[...c].reduce((a,ch)=>a+ch.charCodeAt(0),0)%PAL.length];
+const norm=s=>s.trim().toUpperCase().replace(/^(SA|SOUTH AFRICA|ZA)$/,'RSA');
+
+let extra=[], PLU=0, TOMB={}, moves=[], M=null, selYear=ty(TODAY), editId=null;
+
+function build(){
+  const ms=[...moves].sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.seq||0)-(b.seq||0));
+  const st=[];let prev=null;
+  for(const m of ms){ if(prev&&m.to===prev.to)continue;
+    const s=ds(m.d)+(prev&&prev.to==='RSA'&&m.to!=='RSA'?1:0);
+    st.push({c:m.to,s,id:m.id,d:m.d,note:m.note||''}); prev=m; }
+  if(!st.length) return null;
+  const last=Math.max(TODAY,st[st.length-1].s), H=tyE(ty(last)), base=st[0].s;
+  for(let i=0;i<st.length;i++) st[i].e=i<st.length-1?st[i+1].s-1:H;
+  const n=H-base+1, c=new Array(n), tr=new Uint8Array(n);
+  st.forEach((x,i)=>{for(let d=Math.max(x.s,base);d<=x.e;d++){c[d-base]=x.c;
+    if(x.c==='RSA'&&((d===x.s&&i>0)||(d===x.e&&i<st.length-1)))tr[d-base]=1;}});
+  return {st,base,H,c,tr};
+}
+const at=d=>(d<M.base||d>M.H)?null:{c:M.c[d-M.base],t:M.tr[d-M.base]};
+function count(a,b){let O=0,T=0,R=0;for(let d=Math.max(a,M.base);d<=Math.min(b,M.H);d++){const x=M.c[d-M.base];if(!x)continue;if(x!=='RSA')O++;else if(M.tr[d-M.base])T++;else R++;}return{O,T,R,SA:T+R};}
+function runs(upto){const r=[];let s=null;for(let d=M.base;d<=Math.min(M.H,upto);d++){const o=M.c[d-M.base]&&M.c[d-M.base]!=='RSA';if(o&&s===null)s=d;if(!o&&s!==null){r.push([s,d-1]);s=null;}}if(s!==null)r.push([s,Math.min(M.H,upto)]);return r;}
+function test(y,upto){
+  const R=runs(upto),ys=tyS(y),ye=tyE(y);let best=null;
+  const pre=new Int32Array(M.H-M.base+2);
+  for(let d=M.base;d<=M.H;d++){const x=M.c[d-M.base];pre[d-M.base+1]=pre[d-M.base]+(d<=upto&&x&&x!=='RSA'?1:0);}
+  const cnt=(a,b)=>{a=Math.max(a,M.base);b=Math.min(b,M.H);return b<a?0:pre[b-M.base+1]-pre[a-M.base];};
+  for(let s=ys-366;s<=ye;s++){const e=plusYear(s);if(!((s>=ys&&s<=ye)||(e>=ys&&e<=ye)))continue;
+    const o=cnt(s,e);let lr=0;for(const[a,b]of R){const l=Math.min(b,e)-Math.max(a,s)+1;if(l>lr)lr=l;}
+    const q=o>183&&lr>60, w={s,e,o,lr,q};
+    if(!best||(q&&!best.q)||(q===best.q&&o>best.o))best=w;}
+  return best;
+}
+function render(){
+  M=build();
+  if(!M){$('where').textContent='No trips yet. Log your first travel day.';['stats','yr-note'].forEach(i=>$(i).textContent='');return;}
+  const here=at(Math.min(TODAY,M.H)), cy=ty(TODAY), stay=M.st.find(s=>TODAY>=s.s&&TODAY<=s.e);
+  const next=M.st.find(s=>s.s>TODAY);
+  $('where').innerHTML='Today you are in <b>'+esc(here?here.c:'?')+'</b>'+(stay?' · since '+esc(short(stay.s))+' ('+(TODAY-stay.s+1)+' days)':'')+(next?'<br>Next: '+esc(next.c)+' from '+esc(short(next.s)):'');
+  const so=count(tyS(cy),TODAY), all=count(tyS(cy),tyE(cy));
+  $('ty-label').textContent='Tax year '+cy+'/'+String((cy+1)%100).padStart(2,'0')+' (1 Mar '+cy+' – 28 Feb '+(cy+1)+'). Days you fly in or out of SA count as days in SA, not as full days outside.';
+  const st=(v,l,p,g)=>'<div class="stat"><div class="num'+(g?' g':'')+'">'+v+'</div><small>'+l+'</small><em>'+p+'</em></div>';
+  $('stats').innerHTML=st(so.O,'Full days out','year incl. plans: '+all.O,1)+st(so.T,'Travel days in SA','incl. plans: '+all.T)+st(so.R,'Tax days in SA','incl. plans: '+all.R)+st(so.SA,'Total days in SA','incl. plans: '+all.SA);
+  const r12=count(TODAY-364,TODAY);
+  $('yr-note').textContent='Last 12 months: '+r12.O+' full days out, '+r12.SA+' days in SA.';
+  // 183/60
+  const a=test(cy,TODAY),p=test(cy,M.H);
+  let h='<h2>183 / 60-day test · '+cy+'/'+String((cy+1)%100).padStart(2,'0')+'</h2>';
+  if(a.q)h+='<p><span class="badge b-ok">Met</span> with days already spent outside SA.</p>';
+  else if(p.q)h+='<p><span class="badge b-warn">On track</span> Met once your planned trips happen.</p>';
+  else h+='<p><span class="badge b-bad">Not met yet</span></p>';
+  const w=a.q?a:(p.q?p:a);
+  h+='<div class="kv"><span>Best 12-month window</span><b>'+esc(nice(w.s))+' – '+esc(nice(w.e))+'</b></div>'+
+     '<div class="kv"><span>Full days out in it</span><b class="'+(w.o>183?'ok':'bad')+'">'+w.o+' (need 184+)</b></div>'+
+     '<div class="kv"><span>Longest unbroken stretch</span><b class="'+(w.lr>60?'ok':'bad')+'">'+w.lr+' (need 61+)</b></div>';
+  if(!a.q)h+='<div class="kv"><span>Counting only days so far</span><b>'+a.o+' out · '+a.lr+' unbroken</b></div>';
+  h+='<p class="note">Exemption cap: R1.25 million of foreign employment income per tax year.</p>';
+  $('test').innerHTML=h;
+  // physical presence
+  const ys=[0,1,2,3,4,5].map(k=>cy-k).filter(y=>tyE(y)>=M.base);
+  let ph='<h2>Days in SA, last 6 tax years</h2><p class="note">For the physical presence test: more than 91 days in SA in this year and in each of the 5 before, plus more than 915 over those 5. Travel days count as SA days. This test only matters if you are not ordinarily resident in SA.</p>';
+  let sum5=0,allOver=true;
+  for(const y of ys){const c=count(tyS(y),y===cy?tyE(y):tyE(y)).SA;if(y!==cy)sum5+=c;if(c<=91)allOver=false;
+    ph+='<div class="kv"><span>'+y+'/'+String((y+1)%100).padStart(2,'0')+(y===cy?' (incl. plans)':'')+'</span><b class="'+(c>91?'warn':'ok')+'">'+c+' days</b></div>';}
+  const met=allOver&&sum5>915&&ys.length===6;
+  ph+='<div class="kv"><span>Previous 5 years together</span><b>'+sum5+' days</b></div><p><span class="badge '+(met?'b-bad':'b-ok')+'">'+(met?'Physical presence test met: resident by presence':'Physical presence test not met')+'</span></p>';
+  $('pp').innerHTML=ph;
+  renderYears();renderCal();renderTrips();renderChips();
+}
+function renderYears(){
+  const y0=ty(M.base),y1=ty(M.H);let h='<thead><tr><th>Tax year</th><th>Full days out</th><th>Travel days</th><th>Tax days in SA</th><th>Days in SA</th><th>Total</th><th>183/60</th><th>CSV</th></tr></thead><tbody>';
+  for(let y=y1;y>=y0;y--){const c=count(tyS(y),tyE(y)),t=test(y,y===ty(TODAY)?M.H:tyE(y));
+    h+='<tr'+(y===ty(TODAY)?' class="cur"':'')+'><td>'+y+'/'+String((y+1)%100).padStart(2,'0')+(y===ty(TODAY)?' *':'')+'</td><td><b>'+c.O+'</b></td><td>'+c.T+'</td><td>'+c.R+'</td><td>'+c.SA+'</td><td>'+(c.O+c.SA)+'</td><td class="'+(t.q?'ok':(y===y0?'':'bad'))+'">'+(t.q?'Met':(y===y0?'No earlier records':'Not met'))+'</td><td><button type="button" class="btn ghost sm" data-yr="'+y+'">Download</button></td></tr>';}
+  $('years').innerHTML=h+'</tbody>';
+  }
+function renderCal(){
+  const y0=ty(M.base),y1=ty(M.H);if(selYear>y1||selYear<y0)selYear=ty(Math.min(TODAY,M.H));
+  let yb='';for(let y=y1;y>=y0;y--)yb+='<button type="button" data-y="'+y+'" class="'+(y===selYear?'on':'')+'">'+y+'/'+String((y+1)%100).padStart(2,'0')+'</button>';
+  $('yrs').innerHTML=yb;
+  let h='';const per={};
+  for(let k=0;k<12;k++){const mo=(k+2)%12,yr=selYear+(k>=10?1:0),dim=new Date(Date.UTC(yr,mo+1,0)).getUTCDate();
+    h+='<span class="m">'+MON[mo]+'</span>';
+    for(let d=1;d<=31;d++){if(d>dim){h+='<i class="x"></i>';continue;}
+      const n=Math.round(Date.UTC(yr,mo,d)/DAY),x=at(n);
+      if(!x||!x.c){h+='<i></i>';continue;}
+      per[x.c]=(per[x.c]||0)+1;
+      h+='<i data-n="'+n+'" class="'+(x.t?'t ':'')+(n>TODAY?'p ':'')+(n===TODAY?'td':'')+'" style="background-color:'+col(x.c)+'" title="'+esc(nice(n)+' · '+x.c+(x.t?' (travel day)':''))+'"></i>';}}
+  $('cal').innerHTML=h;
+  $('dl-cal').textContent='Download '+selYear+'/'+String((selYear+1)%100).padStart(2,'0')+' calendar CSV';$('dl-msg').textContent='';
+  $('legend').innerHTML=Object.entries(per).sort((a,b)=>b[1]-a[1]).map(([c,v])=>'<span><i style="background:'+col(c)+'"></i>'+esc(c)+' '+v+'</span>').join('')+'<span><i style="background:'+col('RSA')+';background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.75) 0 2px,transparent 2px 5px)"></i>Travel day</span>';
+  $('dayinfo').textContent='';
+}
+function renderTrips(){
+  $('trips').innerHTML=[...M.st].reverse().map(s=>{const days=s.e-s.s+1,c=count(s.s,s.e),pl=s.s>TODAY;
+    return '<button type="button" class="trip" data-id="'+esc(s.id)+'"><i style="background:'+col(s.c)+'"></i><span><b>'+esc(s.c)+(pl?' <span class="badge b-warn">planned</span>':'')+'</b><small>'+esc(nice(s.s))+' – '+esc(nice(s.e))+' · travelled '+esc(s.d)+(s.c==='RSA'&&c.T?' · '+c.T+' travel day'+(c.T>1?'s':''):'')+(s.note?' · '+esc(s.note):'')+'</small></span><span class="d">'+days+'<small>days</small></span></button>';}).join('');
+}
+function renderChips(){
+  const freq={};for(const m of moves)freq[m.to]=(freq[m.to]||0)+(m.d>sd(TODAY-1100)?3:1);
+  for(const c of extra)if(!(c in freq))freq[c]=99;
+  const top=Object.entries(freq).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);
+  const shown=top.slice();for(const c of extra)if(!shown.includes(c))shown.push(c);
+  $('places').innerHTML=top.map(c=>'<option value="'+esc(c)+'">').join('');
+  const v=norm($('f-to').value||'');
+  if(v&&!shown.includes(v)&&top.includes(v))shown.push(v);
+  $('chips').innerHTML=shown.map(c=>'<button type="button" class="chip'+(c===v?' on':'')+'" data-c="'+esc(c)+'">'+esc(c)+'</button>').join('')+'<button type="button" class="chip new" id="np-open">+ New destination</button>';
+}
+function hint(){
+  const dv=$('f-d').value,to=norm($('f-to').value||'');if(!M||!dv||!to){$('f-hint').textContent='';return;}
+  const d=ds(dv),before=at(d-1)||at(d),from=before?before.c:'?';
+  let t;
+  if(from===to)t='You are already in '+to+' then. Check the date or place.';
+  else if(from==='RSA')t=short(d)+' counts as an SA travel day. '+to+' starts '+short(d+1)+'.';
+  else if(to==='RSA')t='Arriving home: '+short(d)+' counts as an SA travel day, not a full day out.';
+  else t=from+' to '+to+': both are outside SA, so '+short(d)+' is a full day out.';
+  $('f-hint').textContent=t;
+}
+function resetForm(){editId=null;$('f-title').textContent='Log a travel day';$('f-save').textContent='Save';$('f-cancel').hidden=true;$('f-del').hidden=true;$('f-del').dataset.arm='';$('f-del').textContent='Delete';$('f-to').value='';$('f-d').value=sd(TODAY);hint();renderChips&&M&&renderChips();}
+
+$('f-d').value=sd(TODAY);
+$('f').addEventListener('input',()=>{hint();if(M)renderChips();});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;
+  if(b.id==='np-open'){$('newp').hidden=false;$('np-in').focus();return;}$('f-to').value=b.dataset.c;hint();renderChips();});
+$('f-cancel').addEventListener('click',()=>{resetForm();$('f-msg').textContent='';});
+$('f').addEventListener('submit',e=>{e.preventDefault();
+  const d=$('f-d').value,to=norm($('f-to').value);if(!d||!to)return;
+  const u=Date.now();
+  if(editId){moves=moves.map(m=>m.id===editId?{...m,d,to,u}:m);$('f-msg').textContent='Updated.';}
+  else{moves=[...moves,{id:'t'+u.toString(36)+Math.random().toString(36).slice(2,6),d,to,seq:u,note:'',u}];$('f-msg').textContent='Saved: '+to+' on '+nice(ds(d))+'.';}
+  persist();resetForm();render();});
+$('f-del').addEventListener('click',()=>{const b=$('f-del');
+  if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Tap again to delete';return;}
+  TOMB[editId]=Date.now();moves=moves.filter(m=>m.id!==editId);persist();$('f-msg').textContent='Deleted.';resetForm();render();});
+$('trips').addEventListener('click',e=>{const b=e.target.closest('.trip');if(!b)return;const m=moves.find(x=>x.id===b.dataset.id);if(!m)return;
+  editId=m.id;$('f-d').value=m.d;$('f-to').value=m.to;$('f-title').textContent='Edit trip';$('f-save').textContent='Update';$('f-cancel').hidden=false;$('f-del').hidden=false;$('f-msg').textContent='';hint();renderChips();
+  $('f').scrollIntoView({behavior:'smooth',block:'start'});});
+$('yrs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;selYear=+b.dataset.y;renderCal();});
+$('cal').addEventListener('click',e=>{const i=e.target.closest('i[data-n]');if(!i)return;const n=+i.dataset.n,x=at(n);
+  $('dayinfo').textContent=nice(n)+': '+x.c+(x.c==='RSA'?(x.t?' · travel day (counts as a day in SA)':' · tax day in SA'):' · full day out')+(n>TODAY?' · planned':'');});
+$('csv').addEventListener('click',async()=>{if(!M)return;
+  const rows=['From,To,Place,Days,Travel days in SA,Full days out'].concat(M.st.map(s=>{const c=count(s.s,s.e);return [sd(s.s),sd(s.e),'"'+s.c.replace(/"/g,'""')+'"',s.e-s.s+1,c.T,c.O].join(',');}));
+  try{await navigator.clipboard.writeText(rows.join('\n'));$('csv-msg').textContent='Copied '+M.st.length+' trips. Paste into Excel.';}catch(e){$('csv-msg').textContent='Copy was blocked by the browser.';}});
+
+const addPlace=async()=>{const v=norm($('np-in').value||'');if(!v)return;
+  if(!extra.includes(v)&&!moves.some(m=>m.to===v)){extra=[...extra,v];
+    PLU=Date.now();persist();}
+  $('f-to').value=v;$('np-in').value='';$('newp').hidden=true;hint();renderChips();};
+$('np-add').addEventListener('click',addPlace);
+$('np-in').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addPlace();}});
+const yl=y=>y+'/'+String((y+1)%100).padStart(2,'0');
+const q=v=>{v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+async function fileOut(name,data,type,msg){
+  const blob=new Blob([data],{type});
+  try{const f=new File([blob],name,{type});
+    if(navigator.canShare&&navigator.canShare({files:[f]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){await navigator.share({files:[f],title:name});$(msg).textContent='Shared '+name+'.';return;}}catch(e){if(e&&e.name==='AbortError'){$(msg).textContent='Cancelled.';return;}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);$(msg).textContent='Saved '+name+'.';}
+async function save(name,rows,msg){fileOut(name,'﻿'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv',msg);}
+$('dl-cal').addEventListener('click',()=>{if(!M)return;const y=selYear,rows=[['Travel dates '+yl(y)+' (1 Mar '+y+' - 28 Feb '+(y+1)+')'],[]];
+  const head=['Month','Row'];for(let d=1;d<=31;d++)head.push(d);head.push('Total');rows.push(head);
+  const tot={O:0,T:0,I:0};
+  for(let k=0;k<12;k++){const mo=(k+2)%12,yr=y+(k>=10?1:0),dim=new Date(Date.UTC(yr,mo+1,0)).getUTCDate();
+    const P=[],O=[],I=[],T=[];
+    for(let d=1;d<=31;d++){const x=d<=dim?at(Math.round(Date.UTC(yr,mo,d)/DAY)):null;
+      if(!x||!x.c){P.push('');O.push('');I.push('');T.push('');continue;}
+      P.push(x.c);O.push(x.c!=='RSA'?1:'');I.push(x.c==='RSA'?1:'');T.push(x.c==='RSA'&&x.t?1:'');}
+    const sm=a=>a.reduce((s,v)=>s+(v||0),0),so=sm(O),si=sm(I),st=sm(T);tot.O+=so;tot.I+=si;tot.T+=st;
+    const name=MON[mo].toUpperCase()+' '+yr;
+    rows.push([name,'Place',...P,'']);rows.push([name,'Out of country',...O,so]);rows.push([name,'In country',...I,si]);rows.push([name,'Travel day (in SA)',...T,st]);rows.push([]);}
+  rows.push(['','Full days out (tax days)',...Array(31).fill(''),tot.O]);
+  rows.push(['','Travel days',...Array(31).fill(''),tot.T]);
+  rows.push(['','Tax days in SA',...Array(31).fill(''),tot.I-tot.T]);
+  rows.push(['','Total days in SA',...Array(31).fill(''),tot.I]);
+  rows.push(['','Year total',...Array(31).fill(''),tot.O+tot.I]);
+  if(y===ty(TODAY))rows.push(['','Includes planned trips after '+sd(TODAY)]);
+  save('Travel-dates-'+y+'-'+(y+1)+'.csv',rows,'dl-msg');});
+$('dl-yrs').addEventListener('click',()=>{if(!M)return;const rows=[['Tax year','Full days out','Travel days','Tax days in SA','Days in SA','Total','183/60 test','Best 12-month window','Full days out in window','Longest unbroken stretch']];
+  const y0=ty(M.base),y1=ty(M.H);
+  for(let y=y0;y<=y1;y++){const c=count(tyS(y),tyE(y)),t=test(y,y===ty(TODAY)?M.H:tyE(y));
+    rows.push([yl(y)+(y===ty(TODAY)?' (incl. planned)':''),c.O,c.T,c.R,c.SA,c.O+c.SA,t.q?'Met':(y===y0?'No earlier records':'Not met'),sd(t.s)+' to '+sd(t.e),t.o,t.lr]);}
+  save('Travel-dates-every-tax-year.csv',rows,'dl-msg2');});
+
+$('years').addEventListener('click',e=>{const b=e.target.closest('button[data-yr]');if(!b||!M)return;const y=+b.dataset.yr,cur=y===ty(TODAY);
+  const c=count(tyS(y),tyE(y)),t=test(y,cur?M.H:tyE(y)),y0=ty(M.base);
+  const rows=[['Travel dates tax year '+yl(y)+' (1 Mar '+y+' - 28 Feb '+(y+1)+')'+(cur?' incl. planned trips after '+sd(TODAY):'')],[],
+   ['Full days out','Travel days','Tax days in SA','Days in SA','Total','183/60 test','Best 12-month window','Full days out in window','Longest unbroken stretch'],
+   [c.O,c.T,c.R,c.SA,c.O+c.SA,t.q?'Met':(y===y0?'No earlier records':'Not met'),sd(t.s)+' to '+sd(t.e),t.o,t.lr],[],
+   ['Trips in this tax year'],['From','To','Place','Days','Travel days in SA','Full days out']];
+  for(const s0 of M.st){const a=Math.max(s0.s,tyS(y)),z=Math.min(s0.e,tyE(y));if(z<a)continue;const k=count(a,z);rows.push([sd(a),sd(z),s0.c,z-a+1,k.T,k.O]);}
+  save('Travel-dates-tax-year-'+y+'-'+(y+1)+'.csv',rows,'dl-msg2');});
+
+// ---------- local storage + sync ----------
+function persist(){try{localStorage.setItem('td-moves',JSON.stringify(moves));localStorage.setItem('td-tomb',JSON.stringify(TOMB));localStorage.setItem('td-places',JSON.stringify({list:extra,u:PLU}));}catch(e){}SYNC.changed();}
+function loadLocal(){try{moves=JSON.parse(localStorage.getItem('td-moves')||'[]');TOMB=JSON.parse(localStorage.getItem('td-tomb')||'{}');const p=JSON.parse(localStorage.getItem('td-places')||'{}');extra=p.list||[];PLU=p.u||0;}catch(e){moves=[];}}
+function mergeState(L,R){
+  const tomb={...L.tomb};for(const[k,v]of Object.entries(R.tomb||{}))if(!(tomb[k]>=v))tomb[k]=v;
+  const m=new Map();for(const o of[...(L.moves||[]),...(R.moves||[])]){const p=m.get(o.id);if(!p||(o.u||0)>(p.u||0))m.set(o.id,o);}
+  const mv=[...m.values()].filter(o=>!(tomb[o.id]>=(o.u||0)));
+  const pl=(R.placesU||0)>(L.placesU||0)?{list:R.places||[],u:R.placesU}:{list:L.places||[],u:L.placesU||0};
+  return{moves:mv,tomb,places:pl.list,placesU:pl.u};}
+const sig=S=>JSON.stringify([S.moves.map(o=>o.id+':'+(o.u||0)).sort(),S.tomb,S.placesU||0]);
+const st_=()=>({moves,tomb:TOMB,places:extra,placesU:PLU});
+function applyState(S){moves=S.moves;TOMB=S.tomb;extra=S.places;PLU=S.placesU||0;try{localStorage.setItem('td-moves',JSON.stringify(moves));localStorage.setItem('td-tomb',JSON.stringify(TOMB));localStorage.setItem('td-places',JSON.stringify({list:extra,u:PLU}));}catch(e){}render();}
+const SYNC=(()=>{const FILE='travel-dates.json';let timer=null,busy=false,again=false,lastErr='';
+  const cfg=()=>{try{return JSON.parse(localStorage.getItem('td-sync')||'null')}catch(e){return null}};
+  const b64e=str=>{const b=new TextEncoder().encode(str);let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s);};
+  const b64d=b=>{const bin=atob(b.replace(/\s/g,''));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new TextDecoder().decode(u);};
+  const api=(c,method,body)=>fetch('https://api.github.com/repos/'+c.repo+'/contents/'+FILE,{method,cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+  function badge(){const c=cfg(),el=$('sync-badge');if(!c){el.textContent='';return;}
+    const dirty=localStorage.getItem('td-dirty')==='1',last=+localStorage.getItem('td-synced')||0;
+    el.textContent=busy?'Syncing…':lastErr?'Sync: '+lastErr:dirty?'Changes waiting to sync':last?'Synced '+new Date(last).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';}
+  async function run(){const c=cfg();if(!c)return '';if(busy){again=true;return '';}if(!navigator.onLine){lastErr='no connection';badge();return lastErr;}
+    busy=true;lastErr='';badge();
+    try{for(let k=0;k<3;k++){
+      const r=await api(c,'GET');let sha=null,R=null;
+      if(r.status===401)throw new Error('the access key was refused');
+      if(r.status===403)throw new Error('the access key has no access to that repository');
+      if(r.ok){const j=await r.json();sha=j.sha;let t;if(j.content&&j.encoding==='base64')t=b64d(j.content);else{const br=await fetch('https://api.github.com/repos/'+c.repo+'/git/blobs/'+j.sha,{cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json'}});t=b64d((await br.json()).content);}R=JSON.parse(t);}
+      else if(r.status!==404)throw new Error('GitHub answered '+r.status);
+      const L=st_(),M=R?mergeState(L,R):L;
+      if(sig(M)!==sig(L))applyState(M);
+      if(!R||sig(M)!==sig({moves:R.moves||[],tomb:R.tomb||{},placesU:R.placesU||0})){
+        const body={message:'Travel dates sync '+new Date().toISOString(),content:b64e(JSON.stringify({app:'travel-dates',version:1,updated:new Date().toISOString(),...M}))};if(sha)body.sha=sha;
+        const w=await api(c,'PUT',body);
+        if(w.status===409||w.status===422)continue;
+        if(w.status===404)throw new Error('the key cannot reach that repository: check its name, and that the key includes it with Contents read and write');
+        if(w.status===403)throw new Error('the key can read but not write: set Contents to Read and write');
+        if(!w.ok)throw new Error('GitHub refused the update ('+w.status+')');}
+      localStorage.setItem('td-dirty','0');localStorage.setItem('td-synced',String(Date.now()));break;}
+    }catch(e){lastErr=e.message==='Failed to fetch'?'no connection':e.message;}
+    busy=false;badge();if(again){again=false;run();}return lastErr;}
+  function changed(){try{localStorage.setItem('td-dirty','1');}catch(e){}badge();clearTimeout(timer);if(cfg())timer=setTimeout(run,2500);}
+  window.addEventListener('online',()=>run());
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')run();});
+  return{run,changed,badge,cfg};})();
+function renderSync(){const c=SYNC.cfg();$('sy-repo').value=c?c.repo:($('sy-repo').value||'ChristoB12387/logbook-data');$('sy-token').value='';$('sy-token').placeholder=c?'saved on this device (enter a new one to replace it)':'github_pat_…';$('sy-now').hidden=$('sy-off').hidden=!c;}
+$('sy-save').addEventListener('click',async()=>{const m=$('sy-msg'),repo=$('sy-repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,''),tok=$('sy-token').value.trim(),old=SYNC.cfg();
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){m.textContent='Enter the repository as owner/name, e.g. ChristoB12387/logbook-data.';return;}
+  const token=tok||(old&&old.token);if(!token){m.textContent='Paste the access key.';return;}
+  try{localStorage.setItem('td-sync',JSON.stringify({repo,token}));}catch(e){}renderSync();m.textContent='Syncing…';
+  const e=await SYNC.run();m.textContent=e?'Could not sync: '+e+'.':'Synced. '+moves.length+' trips on this device.';});
+$('sy-now').addEventListener('click',async()=>{$('sy-msg').textContent='Syncing…';const e=await SYNC.run();$('sy-msg').textContent=e?'Could not sync: '+e+'.':'Synced.';});
+let offArm=0;$('sy-off').addEventListener('click',()=>{if(Date.now()-offArm>4000){offArm=Date.now();$('sy-msg').textContent='Tap Disconnect again to stop syncing and forget the key. Your trips stay on this phone.';return;}
+  try{localStorage.removeItem('td-sync');}catch(e){}renderSync();SYNC.badge();$('sy-msg').textContent='Disconnected.';});
+$('imp').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
+  try{const j=JSON.parse(await f.text());if(!Array.isArray(j.moves))throw 0;
+    const clean=j.moves.filter(o=>o&&typeof o.d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.d)&&typeof o.to==='string'&&o.id).map(o=>({id:String(o.id),d:o.d,to:norm(o.to),seq:+o.seq||0,note:String(o.note||''),u:+o.u||Date.now()}));
+    const before=moves.length,M=mergeState(st_(),{moves:clean,tomb:j.tomb||{},places:j.places||[],placesU:+j.placesU||0});
+    applyState(M);persist();$('imp-msg').textContent='Imported. '+moves.length+' trips now ('+(moves.length-before)+' new).';
+  }catch(err){$('imp-msg').textContent='That file is not a Travel Dates file.';}
+  e.target.value='';});
+$('bak').addEventListener('click',()=>fileOut('Travel-dates-backup-'+sd(TODAY)+'.json',JSON.stringify({app:'travel-dates',version:1,...st_()}),'application/json','imp-msg'));
+loadLocal();renderSync();
+if(moves.length)render();else{$('where').textContent='No trips on this phone yet. Import your Travel Dates file at the bottom of the page, or sync with your private repository.';}
+SYNC.badge();SYNC.run();
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+
+}
+</script>
+</body></html>
