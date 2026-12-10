@@ -82,14 +82,19 @@
   #print thead { display: table-header-group; }
   #print .pg { break-after: page; page-break-after: always; } #print .pg:last-child { break-after: auto; page-break-after: auto; }
   #print .pg tr { break-inside: avoid; page-break-inside: avoid; }
+  #print .pg { break-inside: avoid; page-break-inside: avoid; }
   #print .pfoot { font-size: 8.5pt; display: flex; gap: 12px; justify-content: flex-end; align-items: flex-end; margin-top: 3mm; }
   #print .pfoot span { display: inline-block; border-bottom: 1px solid #000; width: 55mm; height: 7mm; }
   #print .pfoot span.d { width: 30mm; }
   #print td.l, #print th.l { text-align: left; }
   #print tr.tot td { font-weight: 700; background: #f2f2f2; }
+  #print .bh { display: flex; flex-wrap: wrap; gap: 2px 18px; align-items: baseline; font-size: 9pt; margin: 0 0 3mm; }
+  #print .bh b { font-size: 12pt; }
   #print h2 { color: #000; font-size: 11pt; margin: 14px 0 6px; }
   @page { size: A4 landscape; margin: 10mm; }
-  @media print { body > *:not(#print) { display: none !important; } #print { display: block !important; } html, body { background: #fff; } }
+  #print .one { break-inside: avoid; page-break-inside: avoid; break-after: avoid; page-break-after: avoid; }
+  #print .one tr { break-inside: avoid; page-break-inside: avoid; }
+  @media print { body > *:not(#print) { display: none !important; } #print { display: block !important; } html, body { background: #fff; height: auto !important; min-height: 0 !important; overflow: visible !important; } }
   .pill { display: inline-block; font-size: .72rem; padding: 1px 8px; border-radius: 999px; background: #2b4166; margin-left: 6px; vertical-align: middle; }
   .st { display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:8px; vertical-align:-1px; }
   .s-exp { background:#ff2d2d; } .s-1m { background:#ff9999; } .s-3m { background:#ffa500; } .s-ok { background:var(--ok); }
@@ -772,13 +777,13 @@ function report(kind) {
     const t = {}; list.forEach((f) => cols.forEach(([k]) => { t[k] = (t[k] || 0) + (+f[k] || 0); }));
     R.keys = [...Array(11).fill(null), ...cols.map(([k]) => k), null];
     R.vals = list.map((f) => R.keys.map((k) => k ? (+f[k] || 0) : 0)); R.fmtc = (v, k) => v ? fmt(v, k) : '';
-    R.book = true; R.w = { Date: 2.2, Start: 1.3, Shutdown: 1.3, Type: 2, Reg: 1.8, PIC: 1.8, From: 1.5, To: 1.5, Details: 3.5, Remarks: 2.5, 'Nav aid': 1.3, 'IF place': 1.3 };
+    R.book = true; R.w = { Date: 2.2, Start: 1.3, Shutdown: 1.3, Type: 2, Reg: 1.8, PIC: 1.8, From: 1.5, To: 1.5, Details: 5, Remarks: 4, 'Nav aid': 1.3, 'IF place': 1.3 };
   } else if (kind === 'easa') {
     R.head = ['Date','Dep place','Start','Arr place','Shutdown','Type','Reg','SP SE','SP ME','Multi-pilot','Total','PIC name','Ldg day','Ldg night','Night','IFR','Offshore','PIC','PICUS','Co-pilot','Dual','Instructor','FSTD date','FSTD type','FSTD time','Remarks']; R.left = 7;
     const t = {};
     R.rows = list.map((f) => { const e = easa(f), F = engineOf(f.type) === 'F'; Object.entries(e).forEach(([k, v]) => { t[k] = (t[k] || 0) + v; });
       return [f.date, f.from, f.dep, f.to, f.arr, F ? '' : f.type, F ? '' : f.reg, ef(e.se, 'se'), '', ef(e.mp, 'mp'), ef(e.total, 'total'), f.pic, ef(e.ldgD, 'ldgD'), ef(e.ldgN, 'ldgN'), ef(e.night, 'night'), ef(e.ifr, 'ifr'), ef(e.offs, 'offs'), ef(e.pic, 'pic'), ef(e.picus, 'picus'), ef(e.cop, 'cop'), ef(e.dual, 'dual'), ef(e.ins, 'ins'), F ? f.date : '', F ? f.type : '', F ? ef(e.fstd, 'fstd') : '', [f.details, f.ops, f.remarks].filter(Boolean).join(' ')]; });
-    R.book = true; R.w = { Date: 2.2, 'Dep place': 1.5, Start: 1.3, 'Arr place': 1.5, Shutdown: 1.3, Type: 2, Reg: 1.8, 'PIC name': 1.8, 'FSTD date': 2.2, 'FSTD type': 2, Remarks: 3.5 };
+    R.book = true; R.w = { Date: 2.2, 'Dep place': 1.5, Start: 1.3, 'Arr place': 1.5, Shutdown: 1.3, Type: 2, Reg: 1.8, 'PIC name': 1.8, 'FSTD date': 2.2, 'FSTD type': 2, Remarks: 5 };
     R.keys = [null, null, null, null, null, null, null, 'se', null, 'mp', 'total', null, 'ldgD', 'ldgN', 'night', 'ifr', 'offs', 'pic', 'picus', 'cop', 'dual', 'ins', null, null, 'fstd', null];
     R.vals = list.map((f) => { const e = easa(f); return R.keys.map((k) => k ? (+e[k] || 0) : 0); }); R.fmtc = ef;
   } else if (kind === 'sacaaSum') {
@@ -808,27 +813,27 @@ function exportReport(kind) {
   const tr = (r) => `<tr>${r.map((c, i) => `<td class="${i < R.left || i === r.length - 1 && kind.length < 6 ? 'l' : ''}">${esc(c ?? '')}</td>`).join('')}</tr>`;
   const totTr = (row) => `<tr class="tot">${row.map((c, i) => `<td class="${i < R.left ? 'l' : ''}">${esc(c)}</td>`).join('')}</tr>`;
   const setW = () => { const ws = R.head.map((h) => (R.w && R.w[h]) || 1), tot = ws.reduce((a, b) => a + b, 0); P.querySelectorAll('table').forEach((tb) => tb.querySelectorAll('col').forEach((c, i) => { c.style.width = (ws[i] / tot * 100).toFixed(2) + '%'; })); };
+  const headBook = `<div class="bh"><b>${esc(R.title)}</b><span>Name: ${esc(PROF.name || '')}</span><span>${esc(R.licLabel)} ${esc(R.lic)}</span><span>Period: ${esc(R.period)}</span><span>Printed: ${esc(today)}</span></div>`;
   const pfoot = '<div class="pfoot">Signature <span></span> Date <span class="d"></span></div>';
+  // Measure on an A4-landscape-wide sheet (277 x 190 mm printable), but fill each page only to FIT,
+  // leaving room for Safari's own print spacing so a page never spills onto the next sheet.
+  const MM = 96 / 25.4, PW = 277 * MM, FIT = 170 * MM;
+  const off = () => { P.style.cssText = `position:absolute;left:-10000px;top:0;width:${PW}px`; P.hidden = false; };
+  // safety net: if any page is still taller than FIT, every page is scaled down by the same amount to fit one sheet
+  const fitPages = () => { off(); const S = [...P.querySelectorAll('section')], h = Math.max(...S.map((s) => s.getBoundingClientRect().height)); if (h > FIT) S.forEach((s) => { s.style.zoom = Math.max(0.4, FIT / h).toFixed(3); }); P.style.cssText = ''; };
   if (!R.book) {
-    P.innerHTML = headHTML + `<table>${cg}<tbody>${R.rows.map(tr).join('')}${totTr(R.total)}</tbody></table>`;
-    setW();
+    off();
+    P.innerHTML = `<section class="one">${headHTML}<table>${cg}<tbody>${R.rows.map(tr).join('')}${totTr(R.total)}</tbody></table></section>`;
+    setW(); fitPages();
   } else {
     // page total for a set of row indexes
     const pageTot = (ix) => R.head.map((h, c) => c === 0 ? 'Page total' : R.keys[c] ? R.fmtc(ix.reduce((a, i) => a + R.vals[i][c], 0), R.keys[c]) : '');
-    // measure on an A4-landscape-wide sheet (277 x 190 mm printable)
-    const MM = 96 / 25.4, PW = 277 * MM, PH = 186 * MM;
-    P.style.cssText = `position:absolute;left:-10000px;top:0;width:${PW}px`; P.hidden = false;
-    P.innerHTML = `<div id="m-head">${headHTML}</div><table id="m-tab">${cg}<tbody>${R.rows.map(tr).join('')}${totTr(pageTot([]))}</tbody></table>${pfoot}`;
-    setW();
-    const hHead = $('m-head').getBoundingClientRect().height, tb = $('m-tab');
-    const hThead = tb.tHead.getBoundingClientRect().height, trs = [...tb.tBodies[0].rows].map((x) => x.getBoundingClientRect().height);
-    const hTot = trs.pop() + 2, hFoot = P.querySelector('.pfoot').getBoundingClientRect().height + 6;
-    const pages = []; let cur = [], room = PH - hHead - hThead - hTot - hFoot;
-    trs.forEach((h, i) => { if (cur.length && h > room) { pages.push(cur); cur = []; room = PH - hThead - hTot - hFoot; } cur.push(i); room -= h; });
-    if (cur.length || !pages.length) pages.push(cur);
-    P.style.cssText = '';
-    P.innerHTML = pages.map((ix, n) => `<section class="pg">${n === 0 ? headHTML : ''}<table>${cg}<tbody>${ix.map((i) => tr(R.rows[i])).join('')}${totTr(pageTot(ix))}</tbody></table>${pfoot}</section>`).join('');
-    setW();
+    // Same as the paper logbook: 20 entry lines on every page; the last page is filled out with blank lines.
+    const PER = 20, pages = [];
+    for (let i = 0; i < R.rows.length || !pages.length; i += PER) pages.push(R.rows.slice(i, i + PER).map((_, j) => i + j));
+    const blank = `<tr>${R.head.map(() => '<td>\u00a0</td>').join('')}</tr>`;
+    P.innerHTML = pages.map((ix, n) => `<section class="pg">${n === 0 ? headBook : ''}<table>${cg}<tbody>${ix.map((i) => tr(R.rows[i])).join('')}${blank.repeat(PER - ix.length)}${totTr(pageTot(ix))}</tbody></table>${pfoot}</section>`).join('');
+    setW(); fitPages();
   }
   P.hidden = false;
   const done = () => { P.hidden = true; window.removeEventListener('afterprint', done); };
