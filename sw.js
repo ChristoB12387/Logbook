@@ -2,7 +2,7 @@
 // Opens straight from the copy saved on the phone (instant, with or without signal) and fetches any
 // update quietly in the background, so a new version shows the next time the app is opened.
 const PREFIX = 'logbook-';
-const CACHE = PREFIX + 'v22';
+const CACHE = PREFIX + 'v23';
 const FILES = ['./', './index.html', './lock.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 // All the apps share one web address, so only this app's own old copies are removed.
